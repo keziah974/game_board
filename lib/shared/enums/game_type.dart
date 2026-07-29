@@ -1,0 +1,1 @@
+enum GameType { ticTacToe, connect4, checkers }

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "480606211516",
+    "project_id": "game-board-c1a7f",
+    "storage_bucket": "game-board-c1a7f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:480606211516:android:ad30771d615e49b732afb9",
+        "android_client_info": {
+          "package_name": "com.example.game_board"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyASAhnlrB6TbFsCkY2pdUn4ZA9zGNlCjj8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

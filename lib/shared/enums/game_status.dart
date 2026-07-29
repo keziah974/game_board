@@ -1,0 +1,1 @@
+enum GameStatus { initial, inProgress, won, draw }
