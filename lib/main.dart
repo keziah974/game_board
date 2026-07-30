@@ -8,9 +8,6 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_cubit.dart';
 import 'core/theme/theme_model.dart';
 import 'firebase_options.dart';
-import 'presentation/auth/login_screen.dart';
-import 'presentation/auth/register_screen.dart';
-import 'presentation/splash/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,17 +28,10 @@ void main() async {
 final GoRouter _router = GoRouter(
   initialLocation: '/',
   routes: [
+    // Les routes splash/login/register sont réintroduites par feature/auth.
     GoRoute(
       path: '/',
-      builder: (context, state) => const SplashScreen(),
-    ),
-    GoRoute(
-      path: '/login',
-      builder: (context, state) => const LoginScreen(),
-    ),
-    GoRoute(
-      path: '/register',
-      builder: (context, state) => const RegisterScreen(),
+      builder: (context, state) => const Scaffold(),
     ),
     GoRoute(
       path: '/home',
