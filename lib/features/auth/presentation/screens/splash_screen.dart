@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../shared/widgets/app_logo.dart';
 import '../../../../shared/widgets/themed_background.dart';
+import '../bloc/auth_bloc.dart';
+import '../bloc/auth_event.dart';
+import '../bloc/auth_state.dart';
 
-/// Écran de démarrage : logo animé (fade + scale) pendant 2 secondes,
-/// puis redirection vers /login.
+/// Écran de démarrage : logo animé (fade + scale) pendant la vérification du statut d'authentification
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -32,9 +35,24 @@ class _SplashScreenState extends State<SplashScreen>
     );
     _controller.forward();
 
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) context.go('/login');
+    // Déclencher la vérification de session locale / Firebase
+    context.read<AuthBloc>().add(const AuthCheckRequested());
+
+    // Après temporisation d'au moins 1.5s pour la fluidité visuelle
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) {
+        _checkAndNavigate();
+      }
     });
+  }
+
+  void _checkAndNavigate() {
+    final authState = context.read<AuthBloc>().state;
+    if (authState is Authenticated) {
+      context.go('/home');
+    } else {
+      context.go('/login');
+    }
   }
 
   @override
@@ -45,14 +63,22 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: ThemedBackground(
-        child: Center(
-          child: FadeTransition(
-            opacity: _fade,
-            child: ScaleTransition(
-              scale: _scale,
-              child: const AppLogo(),
+    return BlocListener<AuthBloc, AuthState>(
+      listener: (context, state) {
+        // Redirection réactive si l'état change pendant le splash
+        if (_controller.isCompleted) {
+          _checkAndNavigate();
+        }
+      },
+      child: Scaffold(
+        body: ThemedBackground(
+          child: Center(
+            child: FadeTransition(
+              opacity: _fade,
+              child: ScaleTransition(
+                scale: _scale,
+                child: const AppLogo(),
+              ),
             ),
           ),
         ),
