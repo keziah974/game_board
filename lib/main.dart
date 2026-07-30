@@ -18,11 +18,10 @@ import 'features/auth/domain/usecases/login_usecase.dart';
 import 'features/auth/domain/usecases/logout_usecase.dart';
 import 'features/auth/domain/usecases/register_usecase.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
-import 'features/auth/presentation/bloc/auth_event.dart';
-import 'features/auth/presentation/bloc/auth_state.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/register_screen.dart';
 import 'features/auth/presentation/screens/splash_screen.dart';
+import 'features/home/presentation/screens/home_screen.dart';
 import 'firebase_options.dart';
 
 void main() async {
@@ -76,7 +75,7 @@ final GoRouter _router = GoRouter(
     ),
     GoRoute(
       path: '/home',
-      builder: (context, state) => const HomeScreenPlaceholder(),
+      builder: (context, state) => const HomeScreen(),
     ),
   ],
 );
@@ -115,55 +114,6 @@ class MainApp extends StatelessWidget {
             routerConfig: _router,
           );
         },
-      ),
-    );
-  }
-}
-
-/// Placeholder temporaire pour l'écran /home avec option de déconnexion
-class HomeScreenPlaceholder extends StatelessWidget {
-  const HomeScreenPlaceholder({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Game Board - Accueil'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Déconnexion',
-            onPressed: () {
-              context.read<AuthBloc>().add(const AuthLogoutRequested());
-              context.go('/login');
-            },
-          ),
-        ],
-      ),
-      body: Center(
-        child: BlocBuilder<AuthBloc, AuthState>(
-          builder: (context, state) {
-            if (state is Authenticated) {
-              return Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Bienvenue ${state.user.displayName} !',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Email: ${state.user.email}',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('Connecté (Mode hors ligne pris en charge)'),
-                ],
-              );
-            }
-            return const Text('Connecté');
-          },
-        ),
       ),
     );
   }
