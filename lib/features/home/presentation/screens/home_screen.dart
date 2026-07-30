@@ -9,19 +9,14 @@ import '../../../../core/theme/theme_model.dart';
 import '../../../../shared/enums/game_type.dart';
 import '../../../../shared/widgets/themed_background.dart';
 import '../../../../shared/widgets/themed_card.dart';
+import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_event.dart';
+import '../../../auth/presentation/bloc/auth_state.dart';
 
 /// Écran d'accueil : profil du joueur, stats rapides et accès aux jeux.
-///
-/// Données mock en attendant le branchement Firestore (voir ai_logs/front_home.md).
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
-
-  static const Map<String, String> mockUser = {
-    'pseudo': 'Joueur1',
-    'avatar': 'J',
-  };
 
   static const Map<String, int> mockStats = {
     'wins': 12,
@@ -76,39 +71,46 @@ class HomeScreen extends StatelessWidget {
             child: SafeArea(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 16),
-                    _Header(
-                      colors: colors,
-                      typography: typography,
-                      onThemeTap: () => _openThemePicker(context),
-                      onLogoutTap: () => _onLogout(context),
-                    ),
-                    const SizedBox(height: 24),
-                    _StatsRow(colors: colors, typography: typography),
-                    const SizedBox(height: 32),
-                    Text('Jeux', style: typography.displayMedium),
-                    const SizedBox(height: 16),
-                    Expanded(
-                      child: ListView.separated(
-                        itemCount: _gameNames.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 16),
-                        itemBuilder: (context, index) {
-                          final gameType = _gameNames.keys.elementAt(index);
-                          return _GameCard(
-                            gameType: gameType,
-                            name: _gameNames[gameType]!,
-                            icon: _gameIcons[gameType]!,
-                            bestScore: _mockBestScores[gameType]!,
-                            colors: colors,
-                            typography: typography,
-                          );
-                        },
-                      ),
-                    ),
-                  ],
+                child: BlocBuilder<AuthBloc, AuthState>(
+                  builder: (context, authState) {
+                    final currentUser = authState is Authenticated ? authState.user : null;
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 16),
+                        _Header(
+                          user: currentUser,
+                          colors: colors,
+                          typography: typography,
+                          onThemeTap: () => _openThemePicker(context),
+                          onLogoutTap: () => _onLogout(context),
+                        ),
+                        const SizedBox(height: 24),
+                        _StatsRow(colors: colors, typography: typography),
+                        const SizedBox(height: 32),
+                        Text('Jeux', style: typography.displayMedium),
+                        const SizedBox(height: 16),
+                        Expanded(
+                          child: ListView.separated(
+                            itemCount: _gameNames.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 16),
+                            itemBuilder: (context, index) {
+                              final gameType = _gameNames.keys.elementAt(index);
+                              return _GameCard(
+                                gameType: gameType,
+                                name: _gameNames[gameType]!,
+                                icon: _gameIcons[gameType]!,
+                                bestScore: _mockBestScores[gameType]!,
+                                colors: colors,
+                                typography: typography,
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -119,15 +121,17 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// Avatar + pseudo à gauche, boutons thème et déconnexion à droite.
+/// Avatar + pseudo dynamique à gauche, boutons thème et déconnexion à droite.
 class _Header extends StatelessWidget {
   const _Header({
+    required this.user,
     required this.colors,
     required this.typography,
     required this.onThemeTap,
     required this.onLogoutTap,
   });
 
+  final UserEntity? user;
   final AppColors colors;
   final AppTypography typography;
   final VoidCallback onThemeTap;
@@ -135,13 +139,18 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pseudo = (user?.displayName != null && user!.displayName.isNotEmpty)
+        ? user!.displayName
+        : 'Joueur';
+    final avatarInitial = pseudo.isNotEmpty ? pseudo[0].toUpperCase() : 'J';
+
     return Row(
       children: [
         CircleAvatar(
           radius: 24,
           backgroundColor: colors.primary,
           child: Text(
-            HomeScreen.mockUser['avatar']!,
+            avatarInitial,
             style: typography.displayMedium.copyWith(color: colors.background),
           ),
         ),
@@ -152,7 +161,7 @@ class _Header extends StatelessWidget {
             children: [
               Text('Bienvenue,', style: typography.bodyMedium),
               Text(
-                HomeScreen.mockUser['pseudo']!,
+                pseudo,
                 style: typography.bodyLarge.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
