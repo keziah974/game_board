@@ -3,9 +3,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/theme_cubit.dart';
-import '../../../core/theme/theme_model.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_cubit.dart';
+import '../../core/theme/theme_model.dart';
 
 /// Fond d'écran animé selon le thème actuel :
 /// - Cyber : grille de points animée

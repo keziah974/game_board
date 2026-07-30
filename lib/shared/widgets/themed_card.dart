@@ -3,9 +3,9 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/theme_cubit.dart';
-import '../../../core/theme/theme_model.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_cubit.dart';
+import '../../core/theme/theme_model.dart';
 
 /// Carte stylée selon le thème actuel :
 /// - Cyber : glassmorphism (blur + bordure cyan semi-transparente)

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../shared/components/app_logo.dart';
-import '../shared/components/themed_background.dart';
+import '../../../../shared/widgets/app_logo.dart';
+import '../../../../shared/widgets/themed_background.dart';
 
 /// Écran de démarrage : logo animé (fade + scale) pendant 2 secondes,
 /// puis redirection vers /login.

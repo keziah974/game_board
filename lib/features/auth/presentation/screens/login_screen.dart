@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_typography.dart';
-import '../../core/theme/theme_cubit.dart';
-import '../../core/theme/theme_model.dart';
-import '../shared/components/app_logo.dart';
-import '../shared/components/themed_background.dart';
-import '../shared/components/themed_button.dart';
-import '../shared/components/themed_card.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/theme_cubit.dart';
+import '../../../../core/theme/theme_model.dart';
+import '../../../../shared/widgets/app_logo.dart';
+import '../../../../shared/widgets/themed_background.dart';
+import '../../../../shared/widgets/themed_button.dart';
+import '../../../../shared/widgets/themed_card.dart';
 
 /// Écran de connexion (MOCK) : simule une authentification d'une seconde
 /// puis redirige vers /home. Permet aussi de changer de thème.
