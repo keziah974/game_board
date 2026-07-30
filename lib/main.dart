@@ -21,7 +21,9 @@ import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/register_screen.dart';
 import 'features/auth/presentation/screens/splash_screen.dart';
+import 'features/home/presentation/screens/game_selection_screen.dart';
 import 'features/home/presentation/screens/home_screen.dart';
+import 'shared/enums/game_type.dart';
 import 'firebase_options.dart';
 
 void main() async {
@@ -76,6 +78,17 @@ final GoRouter _router = GoRouter(
     GoRoute(
       path: '/home',
       builder: (context, state) => const HomeScreen(),
+    ),
+    GoRoute(
+      path: '/game-select',
+      builder: (context, state) {
+        final gameParam = state.uri.queryParameters['game'];
+        final gameType = GameType.values.firstWhere(
+          (t) => t.name == gameParam,
+          orElse: () => GameType.ticTacToe,
+        );
+        return GameSelectionScreen(gameType: gameType);
+      },
     ),
   ],
 );
