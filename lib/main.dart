@@ -23,6 +23,8 @@ import 'features/auth/presentation/screens/register_screen.dart';
 import 'features/auth/presentation/screens/splash_screen.dart';
 import 'features/home/presentation/screens/game_selection_screen.dart';
 import 'features/home/presentation/screens/home_screen.dart';
+import 'features/tictactoe/presentation/screens/camp_selection_screen.dart';
+import 'features/tictactoe/presentation/screens/difficulty_screen.dart';
 import 'features/profile_stats/data/datasources/profile_stats_local_data_source.dart';
 import 'features/profile_stats/data/datasources/profile_stats_remote_data_source.dart';
 import 'features/profile_stats/data/repositories/profile_stats_repository_impl.dart';
@@ -30,7 +32,24 @@ import 'features/profile_stats/domain/repositories/profile_stats_repository.dart
 import 'features/profile_stats/domain/usecases/get_user_stats_usecase.dart';
 import 'features/profile_stats/presentation/cubit/profile_stats_cubit.dart';
 import 'firebase_options.dart';
+import 'shared/enums/difficulty.dart';
 import 'shared/enums/game_type.dart';
+
+GameType _gameTypeFromState(GoRouterState state) {
+  final gameParam = state.uri.queryParameters['game'];
+  return GameType.values.firstWhere(
+    (t) => t.name == gameParam,
+    orElse: () => GameType.ticTacToe,
+  );
+}
+
+Difficulty _difficultyFromState(GoRouterState state) {
+  final difficultyParam = state.uri.queryParameters['difficulty'];
+  return Difficulty.values.firstWhere(
+    (d) => d.name == difficultyParam,
+    orElse: () => Difficulty.easy,
+  );
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -98,14 +117,20 @@ final GoRouter _router = GoRouter(
     ),
     GoRoute(
       path: '/game-select',
-      builder: (context, state) {
-        final gameParam = state.uri.queryParameters['game'];
-        final gameType = GameType.values.firstWhere(
-          (t) => t.name == gameParam,
-          orElse: () => GameType.ticTacToe,
-        );
-        return GameSelectionScreen(gameType: gameType);
-      },
+      builder: (context, state) =>
+          GameSelectionScreen(gameType: _gameTypeFromState(state)),
+    ),
+    GoRoute(
+      path: '/difficulty',
+      builder: (context, state) =>
+          DifficultyScreen(gameType: _gameTypeFromState(state)),
+    ),
+    GoRoute(
+      path: '/camp',
+      builder: (context, state) => CampSelectionScreen(
+        gameType: _gameTypeFromState(state),
+        difficulty: _difficultyFromState(state),
+      ),
     ),
   ],
 );
