@@ -23,8 +23,14 @@ import 'features/auth/presentation/screens/register_screen.dart';
 import 'features/auth/presentation/screens/splash_screen.dart';
 import 'features/home/presentation/screens/game_selection_screen.dart';
 import 'features/home/presentation/screens/home_screen.dart';
-import 'shared/enums/game_type.dart';
+import 'features/profile_stats/data/datasources/profile_stats_local_data_source.dart';
+import 'features/profile_stats/data/datasources/profile_stats_remote_data_source.dart';
+import 'features/profile_stats/data/repositories/profile_stats_repository_impl.dart';
+import 'features/profile_stats/domain/repositories/profile_stats_repository.dart';
+import 'features/profile_stats/domain/usecases/get_user_stats_usecase.dart';
+import 'features/profile_stats/presentation/cubit/profile_stats_cubit.dart';
 import 'firebase_options.dart';
+import 'shared/enums/game_type.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,22 +46,33 @@ void main() async {
     cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
   );
 
-  // Initialisation de SharedPreferences pour le cache local Auth
+  // Initialisation de SharedPreferences
   final sharedPreferences = await SharedPreferences.getInstance();
 
-  // Configuration de la Clean Architecture pour l'Authentification
-  final AuthLocalDataSource localDataSource = AuthLocalDataSourceImpl(
+  // Clean Architecture - Auth
+  final AuthLocalDataSource authLocalDataSource = AuthLocalDataSourceImpl(
     sharedPreferences: sharedPreferences,
   );
-  final AuthRemoteDataSource remoteDataSource = FirebaseAuthDataSourceImpl();
+  final AuthRemoteDataSource authRemoteDataSource = FirebaseAuthDataSourceImpl();
   final AuthRepository authRepository = AuthRepositoryImpl(
-    remoteDataSource: remoteDataSource,
-    localDataSource: localDataSource,
+    remoteDataSource: authRemoteDataSource,
+    localDataSource: authLocalDataSource,
+  );
+
+  // Clean Architecture - Profile Stats
+  final ProfileStatsLocalDataSource statsLocalDataSource =
+      ProfileStatsLocalDataSourceImpl(sharedPreferences: sharedPreferences);
+  final ProfileStatsRemoteDataSource statsRemoteDataSource =
+      ProfileStatsFirestoreDataSourceImpl();
+  final ProfileStatsRepository profileStatsRepository = ProfileStatsRepositoryImpl(
+    remoteDataSource: statsRemoteDataSource,
+    localDataSource: statsLocalDataSource,
   );
 
   runApp(
     MainApp(
       authRepository: authRepository,
+      profileStatsRepository: profileStatsRepository,
     ),
   );
 }
@@ -95,10 +112,12 @@ final GoRouter _router = GoRouter(
 
 class MainApp extends StatelessWidget {
   final AuthRepository authRepository;
+  final ProfileStatsRepository profileStatsRepository;
 
   const MainApp({
     super.key,
     required this.authRepository,
+    required this.profileStatsRepository,
   });
 
   @override
@@ -115,6 +134,12 @@ class MainApp extends StatelessWidget {
             logoutUseCase: LogoutUseCase(authRepository),
             getCurrentUserUseCase: GetCurrentUserUseCase(authRepository),
             authRepository: authRepository,
+          ),
+        ),
+        BlocProvider<ProfileStatsCubit>(
+          create: (_) => ProfileStatsCubit(
+            getUserStatsUseCase: GetUserStatsUseCase(profileStatsRepository),
+            repository: profileStatsRepository,
           ),
         ),
       ],

@@ -13,17 +13,19 @@ import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_event.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
+import '../../../profile_stats/domain/entities/user_stats_entity.dart';
+import '../../../profile_stats/presentation/cubit/profile_stats_cubit.dart';
+import '../../../profile_stats/presentation/cubit/profile_stats_state.dart';
 
-/// Écran d'accueil : profil du joueur, stats rapides et accès aux jeux.
-class HomeScreen extends StatelessWidget {
+/// Écran d'accueil : profil du joueur, stats réelles Firestore et accès aux jeux.
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
-  static const Map<String, int> mockStats = {
-    'wins': 12,
-    'losses': 5,
-    'draws': 3,
-  };
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
 
+class _HomeScreenState extends State<HomeScreen> {
   static const Map<GameType, String> _gameNames = {
     GameType.ticTacToe: 'Morpion',
     GameType.connect4: 'Puissance 4',
@@ -36,11 +38,24 @@ class HomeScreen extends StatelessWidget {
     GameType.checkers: Icons.apps,
   };
 
-  static const Map<GameType, String> _mockBestScores = {
-    GameType.ticTacToe: 'Série de 4 victoires',
-    GameType.connect4: 'Victoire en 9 coups',
-    GameType.checkers: '8 pièces restantes',
+  static const Map<GameType, String> _defaultRecords = {
+    GameType.ticTacToe: 'Aucun record',
+    GameType.connect4: 'Aucun record',
+    GameType.checkers: 'Aucun record',
   };
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchStatsForCurrentUser();
+  }
+
+  void _fetchStatsForCurrentUser() {
+    final authState = context.read<AuthBloc>().state;
+    if (authState is Authenticated) {
+      context.read<ProfileStatsCubit>().loadStats(authState.user.id);
+    }
+  }
 
   void _onLogout(BuildContext context) {
     context.read<AuthBloc>().add(const AuthLogoutRequested());
@@ -61,62 +76,90 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<ThemeCubit, AppThemeType>(
-      builder: (context, themeType) {
-        final colors = AppColors.of(themeType);
-        final typography = AppTypography.of(themeType);
+    return BlocListener<AuthBloc, AuthState>(
+      listener: (context, authState) {
+        if (authState is Authenticated) {
+          context.read<ProfileStatsCubit>().loadStats(authState.user.id);
+        }
+      },
+      child: BlocBuilder<ThemeCubit, AppThemeType>(
+        builder: (context, themeType) {
+          final colors = AppColors.of(themeType);
+          final typography = AppTypography.of(themeType);
 
-        return Scaffold(
-          body: ThemedBackground(
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: BlocBuilder<AuthBloc, AuthState>(
-                  builder: (context, authState) {
-                    final currentUser = authState is Authenticated ? authState.user : null;
+          return Scaffold(
+            body: ThemedBackground(
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: BlocBuilder<AuthBloc, AuthState>(
+                    builder: (context, authState) {
+                      final currentUser =
+                          authState is Authenticated ? authState.user : null;
 
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 16),
-                        _Header(
-                          user: currentUser,
-                          colors: colors,
-                          typography: typography,
-                          onThemeTap: () => _openThemePicker(context),
-                          onLogoutTap: () => _onLogout(context),
-                        ),
-                        const SizedBox(height: 24),
-                        _StatsRow(colors: colors, typography: typography),
-                        const SizedBox(height: 32),
-                        Text('Jeux', style: typography.displayMedium),
-                        const SizedBox(height: 16),
-                        Expanded(
-                          child: ListView.separated(
-                            itemCount: _gameNames.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 16),
-                            itemBuilder: (context, index) {
-                              final gameType = _gameNames.keys.elementAt(index);
-                              return _GameCard(
-                                gameType: gameType,
-                                name: _gameNames[gameType]!,
-                                icon: _gameIcons[gameType]!,
-                                bestScore: _mockBestScores[gameType]!,
+                      return BlocBuilder<ProfileStatsCubit, ProfileStatsState>(
+                        builder: (context, statsState) {
+                          final UserStatsEntity stats =
+                              statsState is ProfileStatsLoaded
+                                  ? statsState.stats
+                                  : UserStatsEntity(
+                                      userId: currentUser?.id ?? '',
+                                    );
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 16),
+                              _Header(
+                                user: currentUser,
                                 colors: colors,
                                 typography: typography,
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                                onThemeTap: () => _openThemePicker(context),
+                                onLogoutTap: () => _onLogout(context),
+                              ),
+                              const SizedBox(height: 24),
+                              _StatsRow(
+                                stats: stats,
+                                colors: colors,
+                                typography: typography,
+                              ),
+                              const SizedBox(height: 32),
+                              Text('Jeux', style: typography.displayMedium),
+                              const SizedBox(height: 16),
+                              Expanded(
+                                child: ListView.separated(
+                                  itemCount: _gameNames.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 16),
+                                  itemBuilder: (context, index) {
+                                    final gameType =
+                                        _gameNames.keys.elementAt(index);
+                                    final bestScore = stats.bestScores[gameType] ??
+                                        _defaultRecords[gameType]!;
+
+                                    return _GameCard(
+                                      gameType: gameType,
+                                      name: _gameNames[gameType]!,
+                                      icon: _gameIcons[gameType]!,
+                                      bestScore: bestScore,
+                                      colors: colors,
+                                      typography: typography,
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -184,10 +227,15 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Victoires / défaites / nuls sous forme de chips.
+/// Victoires / défaites / nuls dynamiques sous forme de chips.
 class _StatsRow extends StatelessWidget {
-  const _StatsRow({required this.colors, required this.typography});
+  const _StatsRow({
+    required this.stats,
+    required this.colors,
+    required this.typography,
+  });
 
+  final UserStatsEntity stats;
   final AppColors colors;
   final AppTypography typography;
 
@@ -197,7 +245,7 @@ class _StatsRow extends StatelessWidget {
       children: [
         _StatChip(
           label: 'Victoires',
-          value: HomeScreen.mockStats['wins']!,
+          value: stats.wins,
           color: colors.winHighlight,
           typography: typography,
           surface: colors.surface,
@@ -205,7 +253,7 @@ class _StatsRow extends StatelessWidget {
         const SizedBox(width: 12),
         _StatChip(
           label: 'Défaites',
-          value: HomeScreen.mockStats['losses']!,
+          value: stats.losses,
           color: colors.accent,
           typography: typography,
           surface: colors.surface,
@@ -213,7 +261,7 @@ class _StatsRow extends StatelessWidget {
         const SizedBox(width: 12),
         _StatChip(
           label: 'Nuls',
-          value: HomeScreen.mockStats['draws']!,
+          value: stats.draws,
           color: colors.textSecondary,
           typography: typography,
           surface: colors.surface,
@@ -263,7 +311,7 @@ class _StatChip extends StatelessWidget {
   }
 }
 
-/// Carte d'un jeu : icône, nom, meilleur score mock. Tap → /game-select.
+/// Carte d'un jeu : icône, nom, meilleur score réel/mémorisé. Tap → /game-select.
 class _GameCard extends StatelessWidget {
   const _GameCard({
     required this.gameType,
@@ -411,7 +459,6 @@ class _ThemeOption extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Pastille aux couleurs du thème proposé.
             Container(
               width: 28,
               height: 28,
