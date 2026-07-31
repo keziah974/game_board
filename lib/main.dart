@@ -25,6 +25,7 @@ import 'features/home/presentation/screens/game_selection_screen.dart';
 import 'features/home/presentation/screens/home_screen.dart';
 import 'features/tictactoe/presentation/screens/camp_selection_screen.dart';
 import 'features/tictactoe/presentation/screens/difficulty_screen.dart';
+import 'features/tictactoe/presentation/screens/game_screen.dart';
 import 'features/profile_stats/data/datasources/profile_stats_local_data_source.dart';
 import 'features/profile_stats/data/datasources/profile_stats_remote_data_source.dart';
 import 'features/profile_stats/data/repositories/profile_stats_repository_impl.dart';
@@ -34,6 +35,7 @@ import 'features/profile_stats/presentation/cubit/profile_stats_cubit.dart';
 import 'firebase_options.dart';
 import 'shared/enums/difficulty.dart';
 import 'shared/enums/game_type.dart';
+import 'shared/enums/player.dart';
 
 GameType _gameTypeFromState(GoRouterState state) {
   final gameParam = state.uri.queryParameters['game'];
@@ -131,6 +133,23 @@ final GoRouter _router = GoRouter(
         gameType: _gameTypeFromState(state),
         difficulty: _difficultyFromState(state),
       ),
+    ),
+    GoRoute(
+      path: '/game',
+      builder: (context, state) {
+        final params = state.uri.queryParameters;
+        final campParam = params['camp'];
+        final camp = Player.values
+            .where((p) => p.name == campParam)
+            .firstOrNull;
+        return TicTacToeGameScreen(
+          gameType: _gameTypeFromState(state),
+          mode: params['mode'] ?? 'twoPlayers',
+          difficulty:
+              params.containsKey('difficulty') ? _difficultyFromState(state) : null,
+          camp: camp,
+        );
+      },
     ),
   ],
 );
