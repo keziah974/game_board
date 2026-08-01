@@ -166,36 +166,39 @@ class MainApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider<ThemeCubit>(
-          create: (_) => ThemeCubit(),
-        ),
-        BlocProvider<AuthBloc>(
-          create: (_) => AuthBloc(
-            loginUseCase: LoginUseCase(authRepository),
-            registerUseCase: RegisterUseCase(authRepository),
-            logoutUseCase: LogoutUseCase(authRepository),
-            getCurrentUserUseCase: GetCurrentUserUseCase(authRepository),
-            authRepository: authRepository,
+    return RepositoryProvider<ProfileStatsRepository>.value(
+      value: profileStatsRepository,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<ThemeCubit>(
+            create: (_) => ThemeCubit(),
           ),
-        ),
-        BlocProvider<ProfileStatsCubit>(
-          create: (_) => ProfileStatsCubit(
-            getUserStatsUseCase: GetUserStatsUseCase(profileStatsRepository),
-            repository: profileStatsRepository,
+          BlocProvider<AuthBloc>(
+            create: (_) => AuthBloc(
+              loginUseCase: LoginUseCase(authRepository),
+              registerUseCase: RegisterUseCase(authRepository),
+              logoutUseCase: LogoutUseCase(authRepository),
+              getCurrentUserUseCase: GetCurrentUserUseCase(authRepository),
+              authRepository: authRepository,
+            ),
           ),
+          BlocProvider<ProfileStatsCubit>(
+            create: (_) => ProfileStatsCubit(
+              getUserStatsUseCase: GetUserStatsUseCase(profileStatsRepository),
+              repository: profileStatsRepository,
+            ),
+          ),
+        ],
+        child: BlocBuilder<ThemeCubit, AppThemeType>(
+          builder: (context, themeType) {
+            return MaterialApp.router(
+              title: 'Game Board',
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.of(themeType),
+              routerConfig: _router,
+            );
+          },
         ),
-      ],
-      child: BlocBuilder<ThemeCubit, AppThemeType>(
-        builder: (context, themeType) {
-          return MaterialApp.router(
-            title: 'Game Board',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.of(themeType),
-            routerConfig: _router,
-          );
-        },
       ),
     );
   }

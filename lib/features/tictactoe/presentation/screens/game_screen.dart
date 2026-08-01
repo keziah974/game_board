@@ -13,11 +13,17 @@ import '../../../../shared/widgets/bot_thinking_overlay.dart';
 import '../../../../shared/widgets/game_over_dialog.dart';
 import '../../../../shared/widgets/player_banner.dart';
 import '../../../../shared/widgets/themed_background.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../auth/presentation/bloc/auth_state.dart';
+import '../../../profile_stats/domain/repositories/profile_stats_repository.dart';
+import '../../data/engine/tictactoe_engine.dart';
+import '../bloc/tictactoe_bloc.dart';
+import '../bloc/tictactoe_event.dart';
+import '../bloc/tictactoe_state.dart';
 import '../widgets/tictactoe_board.dart';
 
-/// Écran de partie du morpion (UI mock : l'état du jeu sera fourni par le
-/// GameBloc du back — voir ai_logs/front_tictactoe.md).
-class TicTacToeGameScreen extends StatefulWidget {
+/// Écran de partie du morpion raccordé au TicTacToeBloc
+class TicTacToeGameScreen extends StatelessWidget {
   const TicTacToeGameScreen({
     super.key,
     required this.gameType,
@@ -27,48 +33,64 @@ class TicTacToeGameScreen extends StatefulWidget {
   });
 
   final GameType gameType;
-
-  /// 'onePlayer' ou 'twoPlayers'.
   final String mode;
   final Difficulty? difficulty;
   final Player? camp;
 
   @override
-  State<TicTacToeGameScreen> createState() => _TicTacToeGameScreenState();
+  Widget build(BuildContext context) {
+    final authState = context.read<AuthBloc>().state;
+    final currentUser = authState is Authenticated ? authState.user : null;
+    final isOnePlayer = mode == 'onePlayer';
+    final humanCamp = camp ?? Player.player1;
+    final currentDifficulty = difficulty ?? Difficulty.easy;
+
+    ProfileStatsRepository? statsRepo;
+    try {
+      statsRepo = context.read<ProfileStatsRepository>();
+    } catch (_) {}
+
+    return BlocProvider<TicTacToeBloc>(
+      create: (context) => TicTacToeBloc(
+        gameEngine: TicTacToeEngine(),
+        profileStatsRepository: statsRepo,
+      )..add(
+          TicTacToeStarted(
+            isOnePlayer: isOnePlayer,
+            difficulty: currentDifficulty,
+            humanPlayer: humanCamp,
+            userId: currentUser?.id,
+          ),
+        ),
+      child: _TicTacToeGameView(
+        isOnePlayer: isOnePlayer,
+        difficulty: currentDifficulty,
+        humanCamp: humanCamp,
+        userName: currentUser?.displayName,
+      ),
+    );
+  }
 }
 
-class _TicTacToeGameScreenState extends State<TicTacToeGameScreen> {
-  // --- Données mock, à remplacer par le GameBloc ---
-  final List<List<String?>> _mockGrid = [
-    [null, 'X', null],
-    ['O', 'X', null],
-    [null, null, 'O'],
-  ];
-  final String? _winner = null;
-  final List<int>? _winningLine = null; // ex : [0, 4, 8] pour la diagonale
-  // final tant que le GameBloc ne pilote pas l'état (mock).
-  final bool _isBotThinking = false;
-  String _currentPlayer = 'Joueur 1';
-  final int _scoreJ1 = 0;
-  final int _scoreJ2 = 0;
-  final Map<String, String> _mockUser1 = {'pseudo': 'Joueur1', 'avatar': 'J'};
-  final Map<String, String> _mockUser2 = {'pseudo': 'Bot', 'avatar': 'B'};
-  String _nextSymbol = 'X';
-  // -------------------------------------------------
+class _TicTacToeGameView extends StatefulWidget {
+  const _TicTacToeGameView({
+    required this.isOnePlayer,
+    required this.difficulty,
+    required this.humanCamp,
+    this.userName,
+  });
 
-  /// Mock : pose le prochain symbole et alterne le joueur actif, pour
-  /// démontrer les animations. Le vrai coup passera par le GameBloc.
-  void _onCellTap(int index) {
-    final row = index ~/ 3;
-    final col = index % 3;
-    if (_mockGrid[row][col] != null) return;
-    setState(() {
-      _mockGrid[row][col] = _nextSymbol;
-      _nextSymbol = _nextSymbol == 'X' ? 'O' : 'X';
-      _currentPlayer =
-          _currentPlayer == 'Joueur 1' ? 'Joueur 2' : 'Joueur 1';
-    });
-  }
+  final bool isOnePlayer;
+  final Difficulty difficulty;
+  final Player humanCamp;
+  final String? userName;
+
+  @override
+  State<_TicTacToeGameView> createState() => _TicTacToeGameViewState();
+}
+
+class _TicTacToeGameViewState extends State<_TicTacToeGameView> {
+  bool _dialogShowing = false;
 
   void _confirmForfeit(AppColors colors, AppTypography typography) {
     showDialog<void>(
@@ -107,103 +129,160 @@ class _TicTacToeGameScreenState extends State<TicTacToeGameScreen> {
     );
   }
 
-  void _showDebugGameOver() {
+  void _handleGameOver(
+    BuildContext context,
+    TicTacToeState state,
+    String p1Name,
+    String p2Name,
+  ) {
+    if (_dialogShowing) return;
+    _dialogShowing = true;
+
+    String? winnerName;
+    if (state.gameResult.winner == Player.player1) {
+      winnerName = p1Name;
+    } else if (state.gameResult.winner == Player.player2) {
+      winnerName = p2Name;
+    } else {
+      winnerName = null; // Match nul
+    }
+
     GameOverDialog.show(
       context,
-      winnerName: _mockUser1['pseudo'],
-      player1Name: _mockUser1['pseudo']!,
-      player2Name: _mockUser2['pseudo']!,
-      score1: _scoreJ1 + 1,
-      score2: _scoreJ2,
+      winnerName: winnerName,
+      player1Name: p1Name,
+      player2Name: p2Name,
+      score1: state.scoreP1,
+      score2: state.scoreP2,
       onReplay: () {
-        // Mock : le vrai reset viendra du GameBloc.
-        setState(() {
-          for (final row in _mockGrid) {
-            row.fillRange(0, 3, null);
-          }
-          _nextSymbol = 'X';
-          _currentPlayer = 'Joueur 1';
-        });
+        _dialogShowing = false;
+        context.read<TicTacToeBloc>().add(const GameReset());
       },
-    );
+    ).then((_) {
+      _dialogShowing = false;
+    });
+  }
+
+  String _getDifficultyLabel(Difficulty diff) {
+    switch (diff) {
+      case Difficulty.easy:
+        return 'Facile';
+      case Difficulty.medium:
+        return 'Moyen';
+      case Difficulty.hard:
+        return 'Difficile';
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final loggedInUser =
+        (widget.userName != null && widget.userName!.isNotEmpty)
+            ? widget.userName!
+            : 'Joueur';
+    final loggedInAvatar =
+        loggedInUser.isNotEmpty ? loggedInUser[0].toUpperCase() : 'J';
+
+    String p1Name;
+    String p1Avatar;
+    String p2Name;
+    String p2Avatar;
+
+    if (widget.isOnePlayer) {
+      final diffLabel = _getDifficultyLabel(widget.difficulty);
+      if (widget.humanCamp == Player.player2) {
+        p1Name = 'Bot ($diffLabel)';
+        p1Avatar = 'B';
+        p2Name = loggedInUser;
+        p2Avatar = loggedInAvatar;
+      } else {
+        p1Name = loggedInUser;
+        p1Avatar = loggedInAvatar;
+        p2Name = 'Bot ($diffLabel)';
+        p2Avatar = 'B';
+      }
+    } else {
+      p1Name = loggedInUser;
+      p1Avatar = loggedInAvatar;
+      p2Name = 'Joueur 2';
+      p2Avatar = '2';
+    }
+
     return BlocBuilder<ThemeCubit, AppThemeType>(
       builder: (context, themeType) {
         final colors = AppColors.of(themeType);
         final typography = AppTypography.of(themeType);
 
-        return Scaffold(
-          extendBodyBehindAppBar: true,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            title: Text('Morpion', style: typography.displayMedium),
-            leading: IconButton(
-              onPressed: () => _confirmForfeit(colors, typography),
-              tooltip: 'Abandonner',
-              icon: Icon(Icons.close, color: colors.textPrimary),
-            ),
-          ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: _showDebugGameOver,
-            backgroundColor: colors.secondary,
-            label: Text(
-              'Simuler GameOver',
-              style: typography.bodyMedium.copyWith(
-                color: colors.textPrimary,
-              ),
-            ),
-            icon: Icon(Icons.bug_report, color: colors.textPrimary),
-          ),
-          body: ThemedBackground(
-            child: Stack(
-              children: [
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 56),
-                        PlayerBanner(
-                          pseudo: _mockUser1['pseudo']!,
-                          avatarInitial: _mockUser1['avatar']!,
-                          score: _scoreJ1,
-                          isActive: _currentPlayer == 'Joueur 1',
-                        ),
-                        Expanded(
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: TicTacToeBoard(
-                                grid: _mockGrid,
-                                winningLine: _winningLine,
-                                onCellTap: _onCellTap,
-                              ),
-                            ),
-                          ),
-                        ),
-                        PlayerBanner(
-                          pseudo: _mockUser2['pseudo']!,
-                          avatarInitial: _mockUser2['avatar']!,
-                          score: _scoreJ2,
-                          isActive: _currentPlayer != 'Joueur 1',
-                        ),
-                        // Réservé : _winner sera géré par le GameBloc
-                        // (ouverture automatique du GameOverDialog).
-                        if (_winner != null) const SizedBox.shrink(),
-                      ],
-                    ),
+        return BlocListener<TicTacToeBloc, TicTacToeState>(
+          listener: (context, state) {
+            if (state.isGameOver) {
+              _handleGameOver(context, state, p1Name, p2Name);
+            }
+          },
+          child: BlocBuilder<TicTacToeBloc, TicTacToeState>(
+            builder: (context, state) {
+              return Scaffold(
+                extendBodyBehindAppBar: true,
+                appBar: AppBar(
+                  backgroundColor: Colors.transparent,
+                  elevation: 0,
+                  title: Text('Morpion', style: typography.displayMedium),
+                  leading: IconButton(
+                    onPressed: () => _confirmForfeit(colors, typography),
+                    tooltip: 'Abandonner',
+                    icon: Icon(Icons.close, color: colors.textPrimary),
                   ),
                 ),
-                if (_isBotThinking) const BotThinkingOverlay(),
-              ],
-            ),
+                body: ThemedBackground(
+                  child: Stack(
+                    children: [
+                      SafeArea(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                          child: Column(
+                            children: [
+                              const SizedBox(height: 56),
+                              PlayerBanner(
+                                pseudo: p1Name,
+                                avatarInitial: p1Avatar,
+                                score: state.scoreP1,
+                                isActive: state.currentPlayer == Player.player1,
+                              ),
+                              Expanded(
+                                child: Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: TicTacToeBoard(
+                                      grid: state.grid,
+                                      winningLine: state.gameResult.winningLine,
+                                      onCellTap: (index) {
+                                        context.read<TicTacToeBloc>().add(
+                                              MovePlayed(index),
+                                            );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              PlayerBanner(
+                                pseudo: p2Name,
+                                avatarInitial: p2Avatar,
+                                score: state.scoreP2,
+                                isActive: state.currentPlayer == Player.player2,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (state.isBotThinking) const BotThinkingOverlay(),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
         );
       },
