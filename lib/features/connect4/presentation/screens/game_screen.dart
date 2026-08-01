@@ -253,17 +253,32 @@ class _Connect4GameViewState extends State<_Connect4GameView> {
                               ),
                               Expanded(
                                 child: Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(8),
-                                    child: Connect4Board(
-                                      grid: state.displayGrid,
-                                      winningCells: state.gameResult.winningCells,
-                                      onColumnTapped: (col) {
-                                        context.read<Connect4Bloc>().add(
-                                              Connect4ColumnTapped(col),
-                                            );
-                                      },
-                                    ),
+                                  child: LayoutBuilder(
+                                    builder: (context, constraints) {
+                                      final maxWidth = constraints.maxWidth;
+                                      final maxHeight = constraints.maxHeight;
+                                      final boardWidth =
+                                          (maxWidth < maxHeight * 7 / 6)
+                                              ? maxWidth
+                                              : (maxHeight * 7 / 6 - 32);
+
+                                      return SizedBox(
+                                        width: boardWidth.clamp(260.0, 520.0),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(8),
+                                          child: Connect4Board(
+                                            grid: state.displayGrid,
+                                            winningCells:
+                                                state.gameResult.winningCells,
+                                            onColumnTapped: (col) {
+                                              context.read<Connect4Bloc>().add(
+                                                    Connect4ColumnTapped(col),
+                                                  );
+                                            },
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
                                 ),
                               ),

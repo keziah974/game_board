@@ -227,12 +227,15 @@ class _Disc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (value == 0) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: colors.background.withValues(alpha: 0.35),
-          border: Border.all(
-            color: colors.boardBorder.withValues(alpha: 0.2),
+      return SizedBox.expand(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: colors.background.withValues(alpha: 0.35),
+            border: Border.all(
+              color: colors.boardBorder.withValues(alpha: 0.4),
+              width: 1.5,
+            ),
           ),
         ),
       );
@@ -241,16 +244,18 @@ class _Disc extends StatelessWidget {
     final discColor = value == 1 ? colors.piece1 : colors.piece2;
 
     if (!isWinning) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: discColor,
-          boxShadow: [
-            BoxShadow(
-              color: discColor.withValues(alpha: 0.4),
-              blurRadius: 8,
-            ),
-          ],
+      return SizedBox.expand(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: discColor,
+            boxShadow: [
+              BoxShadow(
+                color: discColor.withValues(alpha: 0.4),
+                blurRadius: 8,
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -261,21 +266,23 @@ class _Disc extends StatelessWidget {
         final t = pulse.value;
         return Transform.scale(
           scale: 1.0 + 0.08 * t,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: discColor,
-              border: Border.all(
-                color: colors.winHighlight,
-                width: 3,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: colors.winHighlight.withValues(alpha: 0.3 + 0.5 * t),
-                  blurRadius: 14 + 8 * t,
-                  spreadRadius: 1 + 2 * t,
+          child: SizedBox.expand(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: discColor,
+                border: Border.all(
+                  color: colors.winHighlight,
+                  width: 3,
                 ),
-              ],
+                boxShadow: [
+                  BoxShadow(
+                    color: colors.winHighlight.withValues(alpha: 0.3 + 0.5 * t),
+                    blurRadius: 14 + 8 * t,
+                    spreadRadius: 1 + 2 * t,
+                  ),
+                ],
+              ),
             ),
           ),
         );
