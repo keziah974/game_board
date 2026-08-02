@@ -28,6 +28,7 @@ import 'features/home/presentation/screens/home_screen.dart';
 import 'features/tictactoe/presentation/screens/camp_selection_screen.dart';
 import 'features/tictactoe/presentation/screens/difficulty_screen.dart';
 import 'features/tictactoe/presentation/screens/game_screen.dart';
+import 'features/profile/presentation/screens/profile_screen.dart';
 import 'features/profile_stats/data/datasources/profile_stats_local_data_source.dart';
 import 'features/profile_stats/data/datasources/profile_stats_remote_data_source.dart';
 import 'features/profile_stats/data/repositories/profile_stats_repository_impl.dart';
@@ -118,6 +119,10 @@ final GoRouter _router = GoRouter(
     GoRoute(
       path: '/home',
       builder: (context, state) => const HomeScreen(),
+    ),
+    GoRoute(
+      path: '/profile',
+      builder: (context, state) => const ProfileScreen(),
     ),
     GoRoute(
       path: '/game-select',

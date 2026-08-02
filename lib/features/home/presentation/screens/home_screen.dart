@@ -189,12 +189,16 @@ class _Header extends StatelessWidget {
 
     return Row(
       children: [
-        CircleAvatar(
-          radius: 24,
-          backgroundColor: colors.primary,
-          child: Text(
-            avatarInitial,
-            style: typography.displayMedium.copyWith(color: colors.background),
+        GestureDetector(
+          onTap: () => context.go('/profile'),
+          child: CircleAvatar(
+            radius: 24,
+            backgroundColor: colors.primary,
+            child: Text(
+              avatarInitial,
+              style:
+                  typography.displayMedium.copyWith(color: colors.background),
+            ),
           ),
         ),
         const SizedBox(width: 12),
