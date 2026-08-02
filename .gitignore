@@ -55,3 +55,6 @@ app.*.map.json
 **/ephemeral/
 .flutter-plugins
 
+
+# Clone imbriqué accidentel
+/game_board/
