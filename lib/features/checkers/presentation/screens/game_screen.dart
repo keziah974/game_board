@@ -13,11 +13,17 @@ import '../../../../shared/widgets/bot_thinking_overlay.dart';
 import '../../../../shared/widgets/game_over_dialog.dart';
 import '../../../../shared/widgets/player_banner.dart';
 import '../../../../shared/widgets/themed_background.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../auth/presentation/bloc/auth_state.dart';
+import '../../../profile_stats/domain/repositories/profile_stats_repository.dart';
+import '../../data/engine/checkers_engine.dart';
+import '../bloc/checkers_bloc.dart';
+import '../bloc/checkers_event.dart';
+import '../bloc/checkers_state.dart';
 import '../widgets/checkers_board.dart';
 
-/// Écran de partie des dames (UI mock : l'état du jeu sera fourni par le
-/// CheckersBloc du back — voir ai_logs/front_checkers.md).
-class CheckersGameScreen extends StatefulWidget {
+/// Écran de partie des Dames raccordé au CheckersBloc
+class CheckersGameScreen extends StatelessWidget {
   const CheckersGameScreen({
     super.key,
     required this.gameType,
@@ -27,62 +33,65 @@ class CheckersGameScreen extends StatefulWidget {
   });
 
   final GameType gameType;
-
-  /// 'onePlayer' ou 'twoPlayers'.
   final String mode;
   final Difficulty? difficulty;
   final Player? camp;
 
   @override
-  State<CheckersGameScreen> createState() => _CheckersGameScreenState();
+  Widget build(BuildContext context) {
+    final authState = context.read<AuthBloc>().state;
+    final currentUser = authState is Authenticated ? authState.user : null;
+    final isOnePlayer = mode == 'onePlayer';
+    final humanCamp = camp ?? Player.player1;
+    final currentDifficulty = difficulty ?? Difficulty.easy;
+
+    ProfileStatsRepository? statsRepo;
+    try {
+      statsRepo = context.read<ProfileStatsRepository>();
+    } catch (_) {}
+
+    return BlocProvider<CheckersBloc>(
+      create: (context) => CheckersBloc(
+        gameEngine: CheckersEngine(),
+        profileStatsRepository: statsRepo,
+      )..add(
+          CheckersStarted(
+            isOnePlayer: isOnePlayer,
+            difficulty: currentDifficulty,
+            humanPlayer: humanCamp,
+            userId: currentUser?.id,
+            boardSize: 10,
+          ),
+        ),
+      child: _CheckersGameView(
+        isOnePlayer: isOnePlayer,
+        difficulty: currentDifficulty,
+        humanCamp: humanCamp,
+        userName: currentUser?.displayName,
+      ),
+    );
+  }
 }
 
-class _CheckersGameScreenState extends State<CheckersGameScreen> {
-  // --- Données mock, à remplacer par le CheckersBloc ---
-  final Map<String, String> _mockPieces = {
-    'r1c1': 'b', 'r1c3': 'b', 'r1c5': 'b',
-    'r2c0': 'b', 'r2c2': 'b', 'r2c4': 'b',
-    'r7c0': 'w', 'r7c2': 'w', 'r7c4': 'w',
-    'r8c1': 'w', 'r8c3': 'W',
-  };
-  String? _selectedCell = 'r8c3';
-  List<String> _validMoves = ['r7c2', 'r7c4'];
-  List<String> _mandatoryCaptures = ['r8c3'];
-  // final tant que le CheckersBloc ne pilote pas l'état (mock).
-  final bool _isBotThinking = false;
-  String _currentPlayer = 'Joueur 1';
-  final int _scoreJ1 = 0;
-  final int _scoreJ2 = 0;
-  final Map<String, String> _mockUser1 = {'pseudo': 'Joueur1', 'avatar': 'J'};
-  final Map<String, String> _mockUser2 = {'pseudo': 'Bot', 'avatar': 'B'};
-  // -----------------------------------------------------
+class _CheckersGameView extends StatefulWidget {
+  const _CheckersGameView({
+    required this.isOnePlayer,
+    required this.difficulty,
+    required this.humanCamp,
+    this.userName,
+  });
 
-  /// Mock : sélectionne la pièce tappée. Les coups valides et prises
-  /// obligatoires viendront du CheckersEngine.
-  void _onPieceTapped(String cell) {
-    setState(() {
-      _selectedCell = cell;
-      // Mock statique : seuls les coups de la dame r8c3 sont connus.
-      _validMoves = cell == 'r8c3' ? ['r7c2', 'r7c4'] : [];
-    });
-  }
+  final bool isOnePlayer;
+  final Difficulty difficulty;
+  final Player humanCamp;
+  final String? userName;
 
-  /// Mock : déplace la pièce sélectionnée pour démontrer l'animation
-  /// (la case d'arrivée occupée simule une prise → fondu). Le vrai coup
-  /// passera par le CheckersBloc.
-  void _onMoveTapped(String cell) {
-    final from = _selectedCell;
-    if (from == null || !_mockPieces.containsKey(from)) return;
-    setState(() {
-      final code = _mockPieces.remove(from)!;
-      _mockPieces[cell] = code;
-      _selectedCell = null;
-      _validMoves = [];
-      _mandatoryCaptures = [];
-      _currentPlayer =
-          _currentPlayer == 'Joueur 1' ? 'Joueur 2' : 'Joueur 1';
-    });
-  }
+  @override
+  State<_CheckersGameView> createState() => _CheckersGameViewState();
+}
+
+class _CheckersGameViewState extends State<_CheckersGameView> {
+  bool _dialogShowing = false;
 
   void _confirmForfeit(AppColors colors, AppTypography typography) {
     showDialog<void>(
@@ -121,102 +130,168 @@ class _CheckersGameScreenState extends State<CheckersGameScreen> {
     );
   }
 
-  void _showDebugGameOver() {
+  void _handleGameOver(
+    BuildContext context,
+    CheckersState state,
+    String p1Name,
+    String p2Name,
+  ) {
+    if (_dialogShowing) return;
+    _dialogShowing = true;
+
+    String? winnerName;
+    if (state.gameResult.winner == Player.player1) {
+      winnerName = p1Name;
+    } else if (state.gameResult.winner == Player.player2) {
+      winnerName = p2Name;
+    } else {
+      winnerName = null; // Match nul
+    }
+
     GameOverDialog.show(
       context,
-      winnerName: _mockUser1['pseudo'],
-      player1Name: _mockUser1['pseudo']!,
-      player2Name: _mockUser2['pseudo']!,
-      score1: _scoreJ1 + 1,
-      score2: _scoreJ2,
+      winnerName: winnerName,
+      player1Name: p1Name,
+      player2Name: p2Name,
+      score1: state.scoreP1,
+      score2: state.scoreP2,
       onReplay: () {
-        // Mock : le vrai reset viendra du CheckersBloc.
-        setState(() {
-          _selectedCell = null;
-          _validMoves = [];
-          _mandatoryCaptures = [];
-          _currentPlayer = 'Joueur 1';
-        });
+        _dialogShowing = false;
+        context.read<CheckersBloc>().add(const CheckersReset());
       },
-    );
+    ).then((_) {
+      _dialogShowing = false;
+    });
+  }
+
+  String _getDifficultyLabel(Difficulty diff) {
+    switch (diff) {
+      case Difficulty.easy:
+        return 'Facile';
+      case Difficulty.medium:
+        return 'Moyen';
+      case Difficulty.hard:
+        return 'Difficile';
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final loggedInUser =
+        (widget.userName != null && widget.userName!.isNotEmpty)
+            ? widget.userName!
+            : 'Joueur';
+    final loggedInAvatar =
+        loggedInUser.isNotEmpty ? loggedInUser[0].toUpperCase() : 'J';
+
+    String p1Name;
+    String p1Avatar;
+    String p2Name;
+    String p2Avatar;
+
+    if (widget.isOnePlayer) {
+      final diffLabel = _getDifficultyLabel(widget.difficulty);
+      if (widget.humanCamp == Player.player2) {
+        p1Name = 'Bot ($diffLabel)';
+        p1Avatar = 'B';
+        p2Name = loggedInUser;
+        p2Avatar = loggedInAvatar;
+      } else {
+        p1Name = loggedInUser;
+        p1Avatar = loggedInAvatar;
+        p2Name = 'Bot ($diffLabel)';
+        p2Avatar = 'B';
+      }
+    } else {
+      p1Name = loggedInUser;
+      p1Avatar = loggedInAvatar;
+      p2Name = 'Joueur 2';
+      p2Avatar = '2';
+    }
+
     return BlocBuilder<ThemeCubit, AppThemeType>(
       builder: (context, themeType) {
         final colors = AppColors.of(themeType);
         final typography = AppTypography.of(themeType);
 
-        return Scaffold(
-          extendBodyBehindAppBar: true,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            title: Text('Dames', style: typography.displayMedium),
-            leading: IconButton(
-              onPressed: () => _confirmForfeit(colors, typography),
-              tooltip: 'Abandonner',
-              icon: Icon(Icons.close, color: colors.textPrimary),
-            ),
-          ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: _showDebugGameOver,
-            backgroundColor: colors.secondary,
-            label: Text(
-              'Simuler GameOver',
-              style: typography.bodyMedium.copyWith(
-                color: colors.textPrimary,
-              ),
-            ),
-            icon: Icon(Icons.bug_report, color: colors.textPrimary),
-          ),
-          body: ThemedBackground(
-            child: Stack(
-              children: [
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 56),
-                        PlayerBanner(
-                          pseudo: _mockUser1['pseudo']!,
-                          avatarInitial: _mockUser1['avatar']!,
-                          score: _scoreJ1,
-                          isActive: _currentPlayer == 'Joueur 1',
-                        ),
-                        Expanded(
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: CheckersBoard(
-                                pieces: _mockPieces,
-                                selectedCell: _selectedCell,
-                                validMoves: _validMoves,
-                                mandatoryCaptures: _mandatoryCaptures,
-                                onPieceTapped: _onPieceTapped,
-                                onMoveTapped: _onMoveTapped,
-                              ),
-                            ),
-                          ),
-                        ),
-                        PlayerBanner(
-                          pseudo: _mockUser2['pseudo']!,
-                          avatarInitial: _mockUser2['avatar']!,
-                          score: _scoreJ2,
-                          isActive: _currentPlayer != 'Joueur 1',
-                        ),
-                      ],
-                    ),
+        return BlocListener<CheckersBloc, CheckersState>(
+          listener: (context, state) {
+            if (state.isGameOver) {
+              _handleGameOver(context, state, p1Name, p2Name);
+            }
+          },
+          child: BlocBuilder<CheckersBloc, CheckersState>(
+            builder: (context, state) {
+              return Scaffold(
+                extendBodyBehindAppBar: true,
+                appBar: AppBar(
+                  backgroundColor: Colors.transparent,
+                  elevation: 0,
+                  title: Text('Dames', style: typography.displayMedium),
+                  leading: IconButton(
+                    onPressed: () => _confirmForfeit(colors, typography),
+                    tooltip: 'Abandonner',
+                    icon: Icon(Icons.close, color: colors.textPrimary),
                   ),
                 ),
-                if (_isBotThinking) const BotThinkingOverlay(),
-              ],
-            ),
+                body: ThemedBackground(
+                  child: Stack(
+                    children: [
+                      SafeArea(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                          child: Column(
+                            children: [
+                              const SizedBox(height: 56),
+                              PlayerBanner(
+                                pseudo: p1Name,
+                                avatarInitial: p1Avatar,
+                                score: state.scoreP1,
+                                isActive: state.currentPlayer == Player.player1,
+                              ),
+                              Expanded(
+                                child: Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: CheckersBoard(
+                                      pieces: state.pieces,
+                                      selectedCell: state.selectedCell,
+                                      validMoves: state.validMoves,
+                                      mandatoryCaptures: state.mandatoryCaptures,
+                                      boardSize: state.boardSize,
+                                      onPieceTapped: (cell) {
+                                        context.read<CheckersBloc>().add(
+                                              CheckersPieceSelected(cell),
+                                            );
+                                      },
+                                      onMoveTapped: (cell) {
+                                        context.read<CheckersBloc>().add(
+                                              CheckersMovePlayed(cell),
+                                            );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              PlayerBanner(
+                                pseudo: p2Name,
+                                avatarInitial: p2Avatar,
+                                score: state.scoreP2,
+                                isActive: state.currentPlayer == Player.player2,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (state.isBotThinking) const BotThinkingOverlay(),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
         );
       },
