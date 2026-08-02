@@ -21,6 +21,7 @@ import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/register_screen.dart';
 import 'features/auth/presentation/screens/splash_screen.dart';
+import 'features/checkers/presentation/screens/game_screen.dart';
 import 'features/connect4/presentation/screens/game_screen.dart';
 import 'features/home/presentation/screens/game_selection_screen.dart';
 import 'features/home/presentation/screens/home_screen.dart';
@@ -157,8 +158,14 @@ final GoRouter _router = GoRouter(
               difficulty: difficulty,
               camp: camp,
             );
-          case GameType.ticTacToe:
           case GameType.checkers:
+            return CheckersGameScreen(
+              gameType: gameType,
+              mode: mode,
+              difficulty: difficulty,
+              camp: camp,
+            );
+          case GameType.ticTacToe:
             return TicTacToeGameScreen(
               gameType: gameType,
               mode: mode,
