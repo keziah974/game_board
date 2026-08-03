@@ -53,7 +53,9 @@ class _StatsScreenState extends State<StatsScreen> {
         return Scaffold(
           body: ThemedBackground(
             child: SafeArea(
-              child: Padding(
+              // Scroll : le contenu dépasse la hauteur des petits écrans
+              // (ex. iPhone SE 375x667).
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

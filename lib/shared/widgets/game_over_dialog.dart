@@ -144,25 +144,30 @@ class _GameOverDialogState extends State<GameOverDialog>
                       style: typography.bodyLarge,
                     ),
                     const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        ThemedButton.secondary(
-                          label: 'Menu',
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            context.go('/home');
-                          },
-                        ),
-                        const SizedBox(width: 16),
-                        ThemedButton.primary(
-                          label: 'Rejouer',
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            widget.onReplay();
-                          },
-                        ),
-                      ],
+                    // FittedBox : évite l'overflow horizontal des deux
+                    // boutons sur écrans étroits (375 px).
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          ThemedButton.secondary(
+                            label: 'Menu',
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              context.go('/home');
+                            },
+                          ),
+                          const SizedBox(width: 16),
+                          ThemedButton.primary(
+                            label: 'Rejouer',
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              widget.onReplay();
+                            },
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

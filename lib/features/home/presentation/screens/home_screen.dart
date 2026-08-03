@@ -11,7 +11,6 @@ import '../../../../shared/widgets/themed_background.dart';
 import '../../../../shared/widgets/themed_card.dart';
 import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
-import '../../../auth/presentation/bloc/auth_event.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../profile_stats/domain/entities/user_stats_entity.dart';
 import '../../../profile_stats/presentation/cubit/profile_stats_cubit.dart';
@@ -55,11 +54,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (authState is Authenticated) {
       context.read<ProfileStatsCubit>().loadStats(authState.user.id);
     }
-  }
-
-  void _onLogout(BuildContext context) {
-    context.read<AuthBloc>().add(const AuthLogoutRequested());
-    context.go('/login');
   }
 
   void _openThemePicker(BuildContext context) {
@@ -115,7 +109,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                 colors: colors,
                                 typography: typography,
                                 onThemeTap: () => _openThemePicker(context),
-                                onLogoutTap: () => _onLogout(context),
                               ),
                               const SizedBox(height: 24),
                               _StatsRow(
@@ -171,14 +164,12 @@ class _Header extends StatelessWidget {
     required this.colors,
     required this.typography,
     required this.onThemeTap,
-    required this.onLogoutTap,
   });
 
   final UserEntity? user;
   final AppColors colors;
   final AppTypography typography;
   final VoidCallback onThemeTap;
-  final VoidCallback onLogoutTap;
 
   @override
   Widget build(BuildContext context) {
@@ -220,11 +211,6 @@ class _Header extends StatelessWidget {
           onPressed: onThemeTap,
           tooltip: 'Changer de thème',
           icon: Icon(Icons.palette_outlined, color: colors.primary),
-        ),
-        IconButton(
-          onPressed: onLogoutTap,
-          tooltip: 'Déconnexion',
-          icon: Icon(Icons.logout, color: colors.textSecondary),
         ),
       ],
     );
