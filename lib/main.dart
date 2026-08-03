@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/navigation/not_found_screen.dart';
 import 'core/navigation/themed_transition_page.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_cubit.dart';
@@ -105,6 +106,11 @@ void main() async {
 
 final GoRouter _router = GoRouter(
   initialLocation: '/',
+  errorPageBuilder: (context, state) => themedTransitionPage(
+    context: context,
+    state: state,
+    child: const NotFoundScreen(),
+  ),
   routes: [
     GoRoute(
       path: '/',
