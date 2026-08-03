@@ -40,6 +40,15 @@ class AuthRegisterRequested extends AuthEvent {
   List<Object?> get props => [email, password, displayName];
 }
 
+class AuthUpdateDisplayNameRequested extends AuthEvent {
+  final String newDisplayName;
+
+  const AuthUpdateDisplayNameRequested(this.newDisplayName);
+
+  @override
+  List<Object?> get props => [newDisplayName];
+}
+
 class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();
 }

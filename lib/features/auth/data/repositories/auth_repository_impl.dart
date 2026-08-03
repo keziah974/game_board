@@ -94,6 +94,13 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<UserEntity> updateDisplayName(String newDisplayName) async {
+    final userModel = await remoteDataSource.updateDisplayName(newDisplayName);
+    await localDataSource.cacheUser(userModel);
+    return userModel;
+  }
+
+  @override
   Future<void> signOut() async {
     try {
       await remoteDataSource.signOut();

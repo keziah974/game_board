@@ -20,6 +20,9 @@ abstract class AuthRepository {
     required String displayName,
   });
 
+  /// Mise à jour du pseudo de l'utilisateur
+  Future<UserEntity> updateDisplayName(String newDisplayName);
+
   /// Déconnexion
   Future<void> signOut();
 }

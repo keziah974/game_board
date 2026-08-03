@@ -16,6 +16,7 @@ abstract class AuthRemoteDataSource {
     required String displayName,
   });
   Future<UserModel?> fetchUserProfile(String uid);
+  Future<UserModel> updateDisplayName(String newDisplayName);
   Future<void> signOut();
 }
 
@@ -122,6 +123,35 @@ class FirebaseAuthDataSourceImpl implements AuthRemoteDataSource {
       // Ignorer l'erreur et retourner null si indisponible
     }
     return null;
+  }
+
+  @override
+  Future<UserModel> updateDisplayName(String newDisplayName) async {
+    final firebaseUser = firebaseAuth.currentUser;
+    final trimmedName = newDisplayName.trim();
+
+    if (firebaseUser != null) {
+      try {
+        await firebaseUser.updateDisplayName(trimmedName);
+      } catch (_) {}
+
+      try {
+        await firestore.collection('users').doc(firebaseUser.uid).set(
+          {'displayName': trimmedName},
+          SetOptions(merge: true),
+        );
+      } catch (_) {}
+
+      return UserModel(
+        id: firebaseUser.uid,
+        email: firebaseUser.email ?? '',
+        displayName: trimmedName,
+        photoUrl: firebaseUser.photoURL,
+        createdAt: DateTime.now(),
+      );
+    }
+
+    throw const AuthFailure('Aucun utilisateur connecté pour modifier le pseudo.');
   }
 
   @override

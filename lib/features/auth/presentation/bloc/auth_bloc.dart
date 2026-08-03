@@ -30,6 +30,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthCheckRequested>(_onAuthCheckRequested);
     on<AuthLoginRequested>(_onAuthLoginRequested);
     on<AuthRegisterRequested>(_onAuthRegisterRequested);
+    on<AuthUpdateDisplayNameRequested>(_onAuthUpdateDisplayNameRequested);
     on<AuthLogoutRequested>(_onAuthLogoutRequested);
     on<InternalAuthUserChanged>(_onInternalAuthUserChanged);
 
@@ -92,6 +93,17 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           e is Failure ? e.message : 'Une erreur inattendue est survenue.';
       emit(AuthFailureState(errorMessage));
     }
+  }
+
+  Future<void> _onAuthUpdateDisplayNameRequested(
+    AuthUpdateDisplayNameRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    try {
+      final updatedUser =
+          await authRepository.updateDisplayName(event.newDisplayName);
+      emit(Authenticated(updatedUser));
+    } catch (_) {}
   }
 
   Future<void> _onAuthLogoutRequested(
