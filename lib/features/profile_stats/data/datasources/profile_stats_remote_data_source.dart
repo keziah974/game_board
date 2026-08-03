@@ -13,7 +13,7 @@ class ProfileStatsFirestoreDataSourceImpl implements ProfileStatsRemoteDataSourc
   ProfileStatsFirestoreDataSourceImpl({FirebaseFirestore? firestore})
       : firestore = firestore ?? FirebaseFirestore.instance;
 
-  DocumentReference _getStatsDoc(String userId) {
+  DocumentReference<Map<String, dynamic>> _getStatsDoc(String userId) {
     return firestore.collection('users').doc(userId).collection('stats').doc('summary');
   }
 
@@ -21,7 +21,7 @@ class ProfileStatsFirestoreDataSourceImpl implements ProfileStatsRemoteDataSourc
   Stream<UserStatsModel> watchUserStats(String userId) {
     return _getStatsDoc(userId).snapshots().map((doc) {
       if (doc.exists && doc.data() != null) {
-        return UserStatsModel.fromMap(userId, doc.data() as Map<String, dynamic>);
+        return UserStatsModel.fromFirestore(doc);
       }
       return UserStatsModel(userId: userId);
     });
@@ -32,7 +32,7 @@ class ProfileStatsFirestoreDataSourceImpl implements ProfileStatsRemoteDataSourc
     try {
       final doc = await _getStatsDoc(userId).get();
       if (doc.exists && doc.data() != null) {
-        return UserStatsModel.fromMap(userId, doc.data() as Map<String, dynamic>);
+        return UserStatsModel.fromFirestore(doc);
       }
     } catch (_) {}
     return UserStatsModel(userId: userId);

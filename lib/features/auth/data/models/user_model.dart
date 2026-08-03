@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import '../../domain/entities/user_entity.dart';
 
@@ -25,6 +26,21 @@ class UserModel extends UserEntity {
               : (user.email?.split('@').first ?? 'Joueur')),
       photoUrl: user.photoURL,
       createdAt: user.metadata.creationTime,
+    );
+  }
+
+  factory UserModel.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? {};
+    return UserModel(
+      id: doc.id,
+      email: data['email'] ?? '',
+      displayName: data['displayName'] ?? data['pseudo'] ?? 'Joueur',
+      photoUrl: data['photoUrl'],
+      createdAt: data['createdAt'] != null
+          ? (data['createdAt'] is Timestamp
+              ? (data['createdAt'] as Timestamp).toDate()
+              : DateTime.tryParse(data['createdAt'].toString()))
+          : null,
     );
   }
 

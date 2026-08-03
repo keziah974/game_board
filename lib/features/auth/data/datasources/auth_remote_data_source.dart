@@ -53,7 +53,6 @@ class FirebaseAuthDataSourceImpl implements AuthRemoteDataSource {
         throw const AuthFailure('Impossible de récupérer l\'utilisateur.');
       }
 
-      // Tenter de récupérer le profil enrichi depuis Firestore (utilisera le cache si offline)
       UserModel? firestoreUser = await fetchUserProfile(firebaseUser.uid);
       if (firestoreUser != null) {
         return firestoreUser;
@@ -85,7 +84,6 @@ class FirebaseAuthDataSourceImpl implements AuthRemoteDataSource {
         throw const AuthFailure('Échec de la création de compte.');
       }
 
-      // Mettre à jour le nom dans Firebase Auth
       await firebaseUser.updateDisplayName(displayName.trim());
 
       final userModel = UserModel.fromFirebaseUser(
@@ -93,7 +91,6 @@ class FirebaseAuthDataSourceImpl implements AuthRemoteDataSource {
         displayNameOverride: displayName.trim(),
       );
 
-      // Enregistrer le document utilisateur dans Firestore
       try {
         await firestore.collection('users').doc(firebaseUser.uid).set(
               userModel.toMap(),
@@ -117,7 +114,7 @@ class FirebaseAuthDataSourceImpl implements AuthRemoteDataSource {
     try {
       final doc = await firestore.collection('users').doc(uid).get();
       if (doc.exists && doc.data() != null) {
-        return UserModel.fromMap(doc.data()!);
+        return UserModel.fromFirestore(doc);
       }
     } catch (_) {
       // Ignorer l'erreur et retourner null si indisponible
@@ -133,21 +130,25 @@ class FirebaseAuthDataSourceImpl implements AuthRemoteDataSource {
     if (firebaseUser != null) {
       try {
         await firebaseUser.updateDisplayName(trimmedName);
-      } catch (_) {}
+      } catch (_) {
+        // Mode hors ligne
+      }
 
       try {
         await firestore.collection('users').doc(firebaseUser.uid).set(
           {'displayName': trimmedName},
           SetOptions(merge: true),
         );
-      } catch (_) {}
+      } catch (_) {
+        // Synchronisation ultérieure
+      }
 
       return UserModel(
         id: firebaseUser.uid,
         email: firebaseUser.email ?? '',
         displayName: trimmedName,
         photoUrl: firebaseUser.photoURL,
-        createdAt: DateTime.now(),
+        createdAt: firebaseUser.metadata.creationTime,
       );
     }
 

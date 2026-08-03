@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../shared/enums/game_type.dart';
 import '../../domain/entities/user_stats_entity.dart';
 
@@ -10,6 +11,28 @@ class UserStatsModel extends UserStatsEntity {
     super.draws = 0,
     super.bestScores = const {},
   });
+
+  factory UserStatsModel.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? {};
+    final rawScores = data['bestScores'] as Map<String, dynamic>? ?? {};
+    final bestScores = <GameType, String>{};
+
+    rawScores.forEach((key, value) {
+      final gameType = GameType.values.firstWhere(
+        (e) => e.name == key,
+        orElse: () => GameType.ticTacToe,
+      );
+      bestScores[gameType] = value.toString();
+    });
+
+    return UserStatsModel(
+      userId: doc.id,
+      wins: (data['wins'] as num?)?.toInt() ?? 0,
+      losses: (data['losses'] as num?)?.toInt() ?? 0,
+      draws: (data['draws'] as num?)?.toInt() ?? 0,
+      bestScores: bestScores,
+    );
+  }
 
   factory UserStatsModel.fromMap(String userId, Map<String, dynamic> map) {
     final rawScores = map['bestScores'] as Map<String, dynamic>? ?? {};

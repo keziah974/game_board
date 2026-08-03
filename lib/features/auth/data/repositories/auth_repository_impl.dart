@@ -44,7 +44,6 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<UserEntity?> getCurrentUser() async {
     final firebaseUser = remoteDataSource.currentUser;
     if (firebaseUser != null) {
-      // Utilisateur présent dans l'instance Firebase Auth (reconnexion automatique / offline)
       UserModel? cached = await localDataSource.getCachedUser();
       if (cached != null && cached.id == firebaseUser.uid) {
         return cached;
@@ -60,7 +59,6 @@ class AuthRepositoryImpl implements AuthRepository {
       return userModel;
     }
 
-    // Récupération de secours depuis le stockage local hors ligne
     final cachedUser = await localDataSource.getCachedUser();
     return cachedUser;
   }
@@ -95,9 +93,31 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<UserEntity> updateDisplayName(String newDisplayName) async {
-    final userModel = await remoteDataSource.updateDisplayName(newDisplayName);
-    await localDataSource.cacheUser(userModel);
-    return userModel;
+    final trimmedName = newDisplayName.trim();
+    final currentUser = await getCurrentUser();
+
+    UserModel updatedModel;
+    try {
+      updatedModel = await remoteDataSource.updateDisplayName(trimmedName);
+    } catch (_) {
+      // Fallback hors ligne : construction immédiate du modèle mis à jour
+      final uid = currentUser?.id ?? remoteDataSource.currentUser?.uid ?? '';
+      final email = currentUser?.email ?? remoteDataSource.currentUser?.email ?? '';
+      final photoUrl = currentUser?.photoUrl ?? remoteDataSource.currentUser?.photoURL;
+      final createdAt = currentUser?.createdAt;
+
+      updatedModel = UserModel(
+        id: uid,
+        email: email,
+        displayName: trimmedName,
+        photoUrl: photoUrl,
+        createdAt: createdAt,
+      );
+    }
+
+    // Mettre à jour immédiatement le cache local SharedPreferences !
+    await localDataSource.cacheUser(updatedModel);
+    return updatedModel;
   }
 
   @override
