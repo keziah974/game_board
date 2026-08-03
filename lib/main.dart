@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/navigation/themed_transition_page.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_cubit.dart';
 import 'core/theme/theme_model.dart';
@@ -107,48 +108,82 @@ final GoRouter _router = GoRouter(
   routes: [
     GoRoute(
       path: '/',
-      builder: (context, state) => const SplashScreen(),
+      pageBuilder: (context, state) => themedTransitionPage(
+        context: context,
+        state: state,
+        child: const SplashScreen(),
+      ),
     ),
     GoRoute(
       path: '/login',
-      builder: (context, state) => const LoginScreen(),
+      pageBuilder: (context, state) => themedTransitionPage(
+        context: context,
+        state: state,
+        child: const LoginScreen(),
+      ),
     ),
     GoRoute(
       path: '/register',
-      builder: (context, state) => const RegisterScreen(),
+      pageBuilder: (context, state) => themedTransitionPage(
+        context: context,
+        state: state,
+        child: const RegisterScreen(),
+      ),
     ),
     GoRoute(
       path: '/home',
-      builder: (context, state) => const HomeScreen(),
+      pageBuilder: (context, state) => themedTransitionPage(
+        context: context,
+        state: state,
+        child: const HomeScreen(),
+      ),
     ),
     GoRoute(
       path: '/profile',
-      builder: (context, state) => const ProfileScreen(),
+      pageBuilder: (context, state) => themedTransitionPage(
+        context: context,
+        state: state,
+        child: const ProfileScreen(),
+      ),
     ),
     GoRoute(
       path: '/stats',
-      builder: (context, state) => const StatsScreen(),
+      pageBuilder: (context, state) => themedTransitionPage(
+        context: context,
+        state: state,
+        child: const StatsScreen(),
+      ),
     ),
     GoRoute(
       path: '/game-select',
-      builder: (context, state) =>
-          GameSelectionScreen(gameType: _gameTypeFromState(state)),
+      pageBuilder: (context, state) => themedTransitionPage(
+        context: context,
+        state: state,
+        child: GameSelectionScreen(gameType: _gameTypeFromState(state)),
+      ),
     ),
     GoRoute(
       path: '/difficulty',
-      builder: (context, state) =>
-          DifficultyScreen(gameType: _gameTypeFromState(state)),
+      pageBuilder: (context, state) => themedTransitionPage(
+        context: context,
+        state: state,
+        child: DifficultyScreen(gameType: _gameTypeFromState(state)),
+      ),
     ),
     GoRoute(
       path: '/camp',
-      builder: (context, state) => CampSelectionScreen(
-        gameType: _gameTypeFromState(state),
-        difficulty: _difficultyFromState(state),
+      pageBuilder: (context, state) => themedTransitionPage(
+        context: context,
+        state: state,
+        child: CampSelectionScreen(
+          gameType: _gameTypeFromState(state),
+          difficulty: _difficultyFromState(state),
+        ),
       ),
     ),
     GoRoute(
       path: '/game',
-      builder: (context, state) {
+      pageBuilder: (context, state) {
         final params = state.uri.queryParameters;
         final campParam = params['camp'];
         final camp = Player.values
@@ -160,29 +195,31 @@ final GoRouter _router = GoRouter(
             params.containsKey('difficulty') ? _difficultyFromState(state) : null;
 
         // Chaque jeu a son écran de partie dédié.
-        switch (gameType) {
-          case GameType.connect4:
-            return Connect4GameScreen(
+        final Widget child = switch (gameType) {
+          GameType.connect4 => Connect4GameScreen(
               gameType: gameType,
               mode: mode,
               difficulty: difficulty,
               camp: camp,
-            );
-          case GameType.checkers:
-            return CheckersGameScreen(
+            ),
+          GameType.checkers => CheckersGameScreen(
               gameType: gameType,
               mode: mode,
               difficulty: difficulty,
               camp: camp,
-            );
-          case GameType.ticTacToe:
-            return TicTacToeGameScreen(
+            ),
+          GameType.ticTacToe => TicTacToeGameScreen(
               gameType: gameType,
               mode: mode,
               difficulty: difficulty,
               camp: camp,
-            );
-        }
+            ),
+        };
+        return themedTransitionPage(
+          context: context,
+          state: state,
+          child: child,
+        );
       },
     ),
   ],
