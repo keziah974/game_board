@@ -23,7 +23,7 @@ class AuthRepositoryImpl implements AuthRepository {
         return null;
       }
 
-      // Essayer de récupérer le profil depuis Firestore ou le cache local
+      // Essayer de récupérer le profil depuis le cache local d'abord
       UserModel? cached = await localDataSource.getCachedUser();
       if (cached != null && cached.id == firebaseUser.uid) {
         return cached;
@@ -42,13 +42,15 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<UserEntity?> getCurrentUser() async {
+    // Tenter de lire en premier lieu le cache local pour la rapidité hors-ligne
+    UserModel? cached = await localDataSource.getCachedUser();
     final firebaseUser = remoteDataSource.currentUser;
-    if (firebaseUser != null) {
-      UserModel? cached = await localDataSource.getCachedUser();
-      if (cached != null && cached.id == firebaseUser.uid) {
-        return cached;
-      }
 
+    if (cached != null && (firebaseUser == null || cached.id == firebaseUser.uid)) {
+      return cached;
+    }
+
+    if (firebaseUser != null) {
       UserModel userModel = UserModel.fromFirebaseUser(firebaseUser);
       UserModel? firestoreUser = await remoteDataSource.fetchUserProfile(firebaseUser.uid);
       if (firestoreUser != null) {
@@ -59,8 +61,7 @@ class AuthRepositoryImpl implements AuthRepository {
       return userModel;
     }
 
-    final cachedUser = await localDataSource.getCachedUser();
-    return cachedUser;
+    return cached;
   }
 
   @override
@@ -96,27 +97,29 @@ class AuthRepositoryImpl implements AuthRepository {
     final trimmedName = newDisplayName.trim();
     final currentUser = await getCurrentUser();
 
-    UserModel updatedModel;
-    try {
-      updatedModel = await remoteDataSource.updateDisplayName(trimmedName);
-    } catch (_) {
-      // Fallback hors ligne : construction immédiate du modèle mis à jour
-      final uid = currentUser?.id ?? remoteDataSource.currentUser?.uid ?? '';
-      final email = currentUser?.email ?? remoteDataSource.currentUser?.email ?? '';
-      final photoUrl = currentUser?.photoUrl ?? remoteDataSource.currentUser?.photoURL;
-      final createdAt = currentUser?.createdAt;
+    final uid = currentUser?.id ?? remoteDataSource.currentUser?.uid ?? '';
+    final email = currentUser?.email ?? remoteDataSource.currentUser?.email ?? '';
+    final photoUrl = currentUser?.photoUrl ?? remoteDataSource.currentUser?.photoURL;
+    final createdAt = currentUser?.createdAt;
 
-      updatedModel = UserModel(
-        id: uid,
-        email: email,
-        displayName: trimmedName,
-        photoUrl: photoUrl,
-        createdAt: createdAt,
-      );
+    final updatedModel = UserModel(
+      id: uid,
+      email: email,
+      displayName: trimmedName,
+      photoUrl: photoUrl,
+      createdAt: createdAt,
+    );
+
+    // 1. Sauvegarde IMMÉDIATE et synchrone dans le cache local SharedPreferences !
+    await localDataSource.cacheUser(updatedModel);
+
+    // 2. Tentative de mise à jour distante (avec gestion du mode hors ligne)
+    try {
+      await remoteDataSource.updateDisplayName(trimmedName);
+    } catch (_) {
+      // Indisponibilité réseau : le cache local est déjà garanti
     }
 
-    // Mettre à jour immédiatement le cache local SharedPreferences !
-    await localDataSource.cacheUser(updatedModel);
     return updatedModel;
   }
 

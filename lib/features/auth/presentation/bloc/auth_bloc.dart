@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
 import '../../../../core/usecases/usecase.dart';
+import '../../data/models/user_model.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/usecases/get_current_user_usecase.dart';
 import '../../domain/usecases/login_usecase.dart';
@@ -99,9 +100,25 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthUpdateDisplayNameRequested event,
     Emitter<AuthState> emit,
   ) async {
+    final trimmedName = event.newDisplayName.trim();
+    if (trimmedName.isEmpty) return;
+
+    // Émission optimiste instantanée pour l'UI (0 ms de latence hors ligne)
+    if (state is Authenticated) {
+      final current = (state as Authenticated).user;
+      final optimisticUser = UserModel(
+        id: current.id,
+        email: current.email,
+        displayName: trimmedName,
+        photoUrl: current.photoUrl,
+        createdAt: current.createdAt,
+      );
+      emit(Authenticated(optimisticUser));
+    }
+
     try {
       final updatedUser =
-          await authRepository.updateDisplayName(event.newDisplayName);
+          await authRepository.updateDisplayName(trimmedName);
       emit(Authenticated(updatedUser));
     } catch (_) {}
   }

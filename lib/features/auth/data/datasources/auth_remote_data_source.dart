@@ -129,18 +129,20 @@ class FirebaseAuthDataSourceImpl implements AuthRemoteDataSource {
 
     if (firebaseUser != null) {
       try {
-        await firebaseUser.updateDisplayName(trimmedName);
+        await firebaseUser.updateDisplayName(trimmedName).timeout(
+              const Duration(milliseconds: 1200),
+            );
       } catch (_) {
-        // Mode hors ligne
+        // Mode hors ligne : expiration courte du réseau Firebase Auth
       }
 
       try {
         await firestore.collection('users').doc(firebaseUser.uid).set(
           {'displayName': trimmedName},
           SetOptions(merge: true),
-        );
+        ).timeout(const Duration(milliseconds: 1200));
       } catch (_) {
-        // Synchronisation ultérieure
+        // Synchronisation ultérieure par le SDK Firestore
       }
 
       return UserModel(
