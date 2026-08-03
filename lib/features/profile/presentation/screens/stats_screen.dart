@@ -6,37 +6,45 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_cubit.dart';
 import '../../../../core/theme/theme_model.dart';
+import '../../../../shared/enums/game_type.dart';
 import '../../../../shared/widgets/themed_background.dart';
 import '../../../../shared/widgets/themed_card.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../auth/presentation/bloc/auth_state.dart';
+import '../../../profile_stats/presentation/cubit/profile_stats_cubit.dart';
+import '../../../profile_stats/presentation/cubit/profile_stats_state.dart';
 
-/// Écran des statistiques détaillées par jeu et difficulté.
-///
-/// Données mock en attendant le branchement Firestore
-/// (voir ai_logs/front_profile.md).
-class StatsScreen extends StatelessWidget {
+/// Écran des statistiques réelles synchronisées Firestore & Cache Local.
+class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
 
-  static const List<Map<String, Object>> mockScores = [
-    {'game': 'Morpion', 'difficulty': 'Facile', 'wins': 8, 'losses': 2},
-    {'game': 'Morpion', 'difficulty': 'Difficile', 'wins': 1, 'losses': 9},
-    {'game': 'Puissance 4', 'difficulty': 'Moyen', 'wins': 5, 'losses': 4},
-    {'game': 'Dames', 'difficulty': 'Facile', 'wins': 3, 'losses': 3},
-  ];
+  @override
+  State<StatsScreen> createState() => _StatsScreenState();
+}
 
-  /// Mock : les nuls ne sont pas détaillés par ligne, total global factice.
-  static const int mockDraws = 3;
+class _StatsScreenState extends State<StatsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    final authState = context.read<AuthBloc>().state;
+    if (authState is Authenticated) {
+      context.read<ProfileStatsCubit>().loadStats(authState.user.id);
+    }
+  }
+
+  String _getGameTitle(GameType gameType) {
+    switch (gameType) {
+      case GameType.ticTacToe:
+        return 'Morpion';
+      case GameType.connect4:
+        return 'Puissance 4';
+      case GameType.checkers:
+        return 'Dames';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final totalWins = mockScores.fold<int>(
-      0,
-      (sum, score) => sum + (score['wins']! as int),
-    );
-    final totalLosses = mockScores.fold<int>(
-      0,
-      (sum, score) => sum + (score['losses']! as int),
-    );
-
     return BlocBuilder<ThemeCubit, AppThemeType>(
       builder: (context, themeType) {
         final colors = AppColors.of(themeType);
@@ -59,32 +67,105 @@ class StatsScreen extends StatelessWidget {
                     const SizedBox(height: 16),
                     Text('Statistiques', style: typography.displayLarge),
                     const SizedBox(height: 24),
-                    _TotalsRow(
-                      wins: totalWins,
-                      losses: totalLosses,
-                      draws: mockDraws,
-                      colors: colors,
-                      typography: typography,
-                    ),
-                    const SizedBox(height: 32),
-                    Text('Par jeu', style: typography.displayMedium),
-                    const SizedBox(height: 16),
-                    Expanded(
-                      child: ListView.separated(
-                        itemCount: mockScores.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 12),
-                        itemBuilder: (context, index) {
-                          final score = mockScores[index];
-                          return _ScoreCard(
-                            game: score['game']! as String,
-                            difficulty: score['difficulty']! as String,
-                            wins: score['wins']! as int,
-                            losses: score['losses']! as int,
-                            colors: colors,
-                            typography: typography,
-                          );
-                        },
-                      ),
+                    BlocBuilder<ProfileStatsCubit, ProfileStatsState>(
+                      builder: (context, statsState) {
+                        int wins = 0;
+                        int losses = 0;
+                        int draws = 0;
+                        Map<GameType, String> bestScores = const {};
+
+                        if (statsState is ProfileStatsLoaded) {
+                          wins = statsState.stats.wins;
+                          losses = statsState.stats.losses;
+                          draws = statsState.stats.draws;
+                          bestScores = statsState.stats.bestScores;
+                        }
+
+                        final totalGames = wins + losses + draws;
+                        final winRatio = totalGames == 0 ? 0.0 : wins / totalGames;
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _TotalsRow(
+                              wins: wins,
+                              losses: losses,
+                              draws: draws,
+                              colors: colors,
+                              typography: typography,
+                            ),
+                            const SizedBox(height: 20),
+                            // Barre de progression globale du taux de victoire
+                            ThemedCard(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        'Taux de victoire global',
+                                        style: typography.bodyMedium.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${(winRatio * 100).round()} %',
+                                        style: typography.bodyMedium.copyWith(
+                                          color: colors.primary,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: LinearProgressIndicator(
+                                      value: winRatio,
+                                      minHeight: 8,
+                                      color: colors.winHighlight,
+                                      backgroundColor:
+                                          colors.background.withValues(alpha: 0.5),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            Text('Records par jeu', style: typography.displayMedium),
+                            const SizedBox(height: 16),
+                            _GameRecordCard(
+                              gameTitle: _getGameTitle(GameType.ticTacToe),
+                              recordText: bestScores[GameType.ticTacToe] ??
+                                  'Aucune partie jouée',
+                              icon: Icons.grid_3x3,
+                              colors: colors,
+                              typography: typography,
+                            ),
+                            const SizedBox(height: 12),
+                            _GameRecordCard(
+                              gameTitle: _getGameTitle(GameType.connect4),
+                              recordText: bestScores[GameType.connect4] ??
+                                  'Aucune partie jouée',
+                              icon: Icons.view_column,
+                              colors: colors,
+                              typography: typography,
+                            ),
+                            const SizedBox(height: 12),
+                            _GameRecordCard(
+                              gameTitle: _getGameTitle(GameType.checkers),
+                              recordText: bestScores[GameType.checkers] ??
+                                  'Aucune partie jouée',
+                              icon: Icons.casino,
+                              colors: colors,
+                              typography: typography,
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -148,94 +229,63 @@ class _TotalsRow extends StatelessWidget {
   }
 }
 
-/// Ligne du tableau : jeu x difficulté, bilan et ratio de victoires.
-class _ScoreCard extends StatelessWidget {
-  const _ScoreCard({
-    required this.game,
-    required this.difficulty,
-    required this.wins,
-    required this.losses,
+/// Carte de record individuel par jeu.
+class _GameRecordCard extends StatelessWidget {
+  const _GameRecordCard({
+    required this.gameTitle,
+    required this.recordText,
+    required this.icon,
     required this.colors,
     required this.typography,
   });
 
-  final String game;
-  final String difficulty;
-  final int wins;
-  final int losses;
+  final String gameTitle;
+  final String recordText;
+  final IconData icon;
   final AppColors colors;
   final AppTypography typography;
 
   @override
   Widget build(BuildContext context) {
-    final total = wins + losses;
-    final ratio = total == 0 ? 0.0 : wins / total;
+    final hasRecord = recordText != 'Aucune partie jouée';
 
     return ThemedCard(
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  game,
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: colors.primary.withValues(alpha: 0.15),
+            ),
+            child: Icon(icon, color: colors.primary, size: 22),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  gameTitle,
                   style: typography.bodyLarge.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  color: colors.primary.withValues(alpha: 0.15),
-                ),
-                child: Text(
-                  difficulty,
+                const SizedBox(height: 2),
+                Text(
+                  recordText,
                   style: typography.bodyMedium.copyWith(
-                    color: colors.primary,
+                    color: hasRecord ? colors.winHighlight : colors.textSecondary,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Text(
-                '$wins V',
-                style: typography.bodyMedium.copyWith(
-                  color: colors.winHighlight,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                '$losses D',
-                style: typography.bodyMedium.copyWith(color: colors.accent),
-              ),
-              const Spacer(),
-              Text(
-                '${(ratio * 100).round()} %',
-                style: typography.bodyMedium.copyWith(
-                  color: colors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 8,
-              color: colors.primary,
-              backgroundColor: colors.background.withValues(alpha: 0.5),
+              ],
             ),
+          ),
+          Icon(
+            hasRecord ? Icons.emoji_events : Icons.sports_score,
+            color: hasRecord ? colors.winHighlight : colors.textSecondary,
+            size: 22,
           ),
         ],
       ),
