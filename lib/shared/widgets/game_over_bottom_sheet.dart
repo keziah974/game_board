@@ -1,0 +1,248 @@
+import 'dart:ui';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_typography.dart';
+import '../../core/theme/theme_cubit.dart';
+import '../../core/theme/theme_model.dart';
+import 'confetti_rain_painter.dart';
+import 'themed_button.dart';
+
+/// Feuille de fin de partie qui glisse depuis le bas : vainqueur (ou match
+/// nul), score de session, boutons "Rejouer" et "Menu".
+///
+/// Le plateau reste visible au-dessus ; en cas de victoire, une pluie de
+/// confettis discrète tombe sur la zone du plateau.
+class GameOverBottomSheet extends StatefulWidget {
+  const GameOverBottomSheet({
+    super.key,
+    required this.winnerName,
+    required this.player1Name,
+    required this.player2Name,
+    required this.score1,
+    required this.score2,
+    required this.onReplay,
+  });
+
+  /// Nom du vainqueur, ou null pour un match nul.
+  final String? winnerName;
+  final String player1Name;
+  final String player2Name;
+  final int score1;
+  final int score2;
+
+  /// Appelé après fermeture de la feuille quand "Rejouer" est choisi.
+  final VoidCallback onReplay;
+
+  /// Hauteur du panneau, hors zone laissée au plateau.
+  static const double panelHeight = 280;
+
+  /// Affiche la feuille par-dessus l'écran de jeu.
+  ///
+  /// [vsync] sert à cadencer la transition d'ouverture (300 ms) ; le
+  /// contrôleur créé ici est libéré à la fermeture.
+  static Future<void> show(
+    BuildContext context, {
+    required TickerProvider vsync,
+    required String? winnerName,
+    required String player1Name,
+    required String player2Name,
+    required int score1,
+    required int score2,
+    required VoidCallback onReplay,
+  }) async {
+    final transitionController = BottomSheet.createAnimationController(vsync)
+      ..duration = const Duration(milliseconds: 300)
+      ..reverseDuration = const Duration(milliseconds: 200);
+
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isDismissible: false,
+        enableDrag: false,
+        backgroundColor: Colors.transparent,
+        isScrollControlled: true,
+        // Le plateau doit rester entièrement visible au-dessus.
+        barrierColor: Colors.transparent,
+        transitionAnimationController: transitionController,
+        builder: (_) => GameOverBottomSheet(
+          winnerName: winnerName,
+          player1Name: player1Name,
+          player2Name: player2Name,
+          score1: score1,
+          score2: score2,
+          onReplay: onReplay,
+        ),
+      );
+    } finally {
+      transitionController.dispose();
+    }
+  }
+
+  @override
+  State<GameOverBottomSheet> createState() => _GameOverBottomSheetState();
+}
+
+class _GameOverBottomSheetState extends State<GameOverBottomSheet>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _confettiController;
+
+  bool get _isWin => widget.winnerName != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _confettiController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    );
+    // Pas de confettis sur un match nul.
+    if (_isWin) _confettiController.forward();
+  }
+
+  @override
+  void dispose() {
+    _confettiController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Animation de la route : pilote le fondu, en parallèle du glissement
+    // fourni par la BottomSheet elle-même.
+    final routeAnimation =
+        ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation;
+
+    return BlocBuilder<ThemeCubit, AppThemeType>(
+      builder: (context, themeType) {
+        final colors = AppColors.of(themeType);
+        final typography = AppTypography.of(themeType);
+
+        return Column(
+          mainAxisSize: MainAxisSize.max,
+          children: [
+            // Zone du plateau : laissée transparente, reçoit les confettis.
+            Expanded(
+              child: IgnorePointer(
+                child: _isWin
+                    ? AnimatedBuilder(
+                        animation: _confettiController,
+                        builder: (context, _) => CustomPaint(
+                          size: Size.infinite,
+                          painter: ConfettiRainPainter(
+                            progress: _confettiController.value,
+                            colors: [
+                              colors.primary,
+                              colors.secondary,
+                              colors.accent,
+                              colors.winHighlight,
+                            ],
+                          ),
+                        ),
+                      )
+                    : const SizedBox.expand(),
+              ),
+            ),
+            FadeTransition(
+              opacity: CurvedAnimation(
+                parent: routeAnimation,
+                curve: Curves.easeOut,
+              ),
+              child: _buildPanel(context, colors, typography),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPanel(
+    BuildContext context,
+    AppColors colors,
+    AppTypography typography,
+  ) {
+    final title = widget.winnerName == null
+        ? 'Match nul !'
+        : '${widget.winnerName} a gagné !';
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      child: BackdropFilter(
+        // Flou léger : adoucit le plateau juste derrière le panneau.
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: Container(
+          height: GameOverBottomSheet.panelHeight,
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+          decoration: BoxDecoration(
+            color: colors.surface.withValues(alpha: 0.95),
+            border: Border(
+              top: BorderSide(
+                color: colors.primary.withValues(alpha: 0.4),
+              ),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Barre de drag décorative.
+              Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(2),
+                  color: colors.primary.withValues(alpha: 0.4),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                title,
+                style: typography.displayMedium.copyWith(
+                  color: colors.primary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '${widget.player1Name} ${widget.score1}'
+                ' — '
+                '${widget.score2} ${widget.player2Name}',
+                style: typography.bodyLarge,
+                textAlign: TextAlign.center,
+              ),
+              const Spacer(),
+              // FittedBox : évite tout débordement horizontal sur les
+              // écrans étroits (375 px).
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ThemedButton.primary(
+                      label: 'Rejouer',
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        widget.onReplay();
+                      },
+                    ),
+                    const SizedBox(width: 16),
+                    ThemedButton.secondary(
+                      label: 'Menu',
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        context.go('/home');
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
