@@ -5,6 +5,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/theme/theme_cubit.dart';
 import '../../core/theme/theme_model.dart';
+import 'bot_thinking_bubble.dart';
+import 'robot_head.dart';
 
 /// Bannière d'un joueur en partie : avatar, pseudo, score de session.
 ///
@@ -20,12 +22,20 @@ class PlayerBanner extends StatefulWidget {
     required this.avatarInitial,
     required this.score,
     required this.isActive,
+    this.isBot = false,
+    this.isBotThinking = false,
   });
 
   final String pseudo;
   final String avatarInitial;
   final int score;
   final bool isActive;
+
+  /// Affiche une tête de robot au lieu de l'initiale.
+  final bool isBot;
+
+  /// Affiche la bulle « réflexion » à côté de l'avatar du bot.
+  final bool isBotThinking;
 
   @override
   State<PlayerBanner> createState() => _PlayerBannerState();
@@ -136,15 +146,37 @@ class _PlayerBannerState extends State<PlayerBanner>
             },
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: colors.primary,
-                  child: Text(
-                    widget.avatarInitial,
-                    style: typography.labelLarge.copyWith(
-                      color: colors.background,
+                if (widget.isBot)
+                  const SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: RobotHead(),
+                  )
+                else
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: colors.primary,
+                    child: Text(
+                      widget.avatarInitial,
+                      style: typography.labelLarge.copyWith(
+                        color: colors.background,
+                      ),
                     ),
                   ),
+                // Bulle de réflexion : uniquement quand c'est au bot de
+                // jouer et qu'il calcule son coup.
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  transitionBuilder: (child, animation) => ScaleTransition(
+                    scale: animation,
+                    child: FadeTransition(opacity: animation, child: child),
+                  ),
+                  child: widget.isBot && widget.isBotThinking
+                      ? const Padding(
+                          padding: EdgeInsets.only(left: 6),
+                          child: BotThinkingBubble(),
+                        )
+                      : const SizedBox.shrink(),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

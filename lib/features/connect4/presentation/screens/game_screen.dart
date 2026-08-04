@@ -9,7 +9,6 @@ import '../../../../core/theme/theme_model.dart';
 import '../../../../shared/enums/difficulty.dart';
 import '../../../../shared/enums/game_type.dart';
 import '../../../../shared/enums/player.dart';
-import '../../../../shared/widgets/bot_thinking_overlay.dart';
 import '../../../../shared/widgets/game_over_dialog.dart';
 import '../../../../shared/widgets/player_banner.dart';
 import '../../../../shared/widgets/themed_background.dart';
@@ -188,6 +187,10 @@ class _Connect4GameViewState extends State<_Connect4GameView> {
     String p2Name;
     String p2Avatar;
 
+    // En solo, le bot occupe le camp que le joueur humain n'a pas choisi.
+    final p1IsBot = widget.isOnePlayer && widget.humanCamp == Player.player2;
+    final p2IsBot = widget.isOnePlayer && !p1IsBot;
+
     if (widget.isOnePlayer) {
       final diffLabel = _getDifficultyLabel(widget.difficulty);
       if (widget.humanCamp == Player.player2) {
@@ -250,6 +253,8 @@ class _Connect4GameViewState extends State<_Connect4GameView> {
                                 avatarInitial: p1Avatar,
                                 score: state.scoreP1,
                                 isActive: state.currentPlayer == Player.player1,
+                                isBot: p1IsBot,
+                                isBotThinking: state.isBotThinking,
                               ),
                               Expanded(
                                 child: Center(
@@ -287,12 +292,13 @@ class _Connect4GameViewState extends State<_Connect4GameView> {
                                 avatarInitial: p2Avatar,
                                 score: state.scoreP2,
                                 isActive: state.currentPlayer == Player.player2,
+                                isBot: p2IsBot,
+                                isBotThinking: state.isBotThinking,
                               ),
                             ],
                           ),
                         ),
                       ),
-                      if (state.isBotThinking) const BotThinkingOverlay(),
                     ],
                   ),
                 ),
