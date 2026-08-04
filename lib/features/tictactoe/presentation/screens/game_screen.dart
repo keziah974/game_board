@@ -9,7 +9,7 @@ import '../../../../core/theme/theme_model.dart';
 import '../../../../shared/enums/difficulty.dart';
 import '../../../../shared/enums/game_type.dart';
 import '../../../../shared/enums/player.dart';
-import '../../../../shared/widgets/game_over_dialog.dart';
+import '../../../../shared/widgets/game_over_bottom_sheet.dart';
 import '../../../../shared/widgets/player_banner.dart';
 import '../../../../shared/widgets/themed_background.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -88,7 +88,8 @@ class _TicTacToeGameView extends StatefulWidget {
   State<_TicTacToeGameView> createState() => _TicTacToeGameViewState();
 }
 
-class _TicTacToeGameViewState extends State<_TicTacToeGameView> {
+class _TicTacToeGameViewState extends State<_TicTacToeGameView>
+    with TickerProviderStateMixin {
   bool _dialogShowing = false;
 
   void _confirmForfeit(AppColors colors, AppTypography typography) {
@@ -146,8 +147,9 @@ class _TicTacToeGameViewState extends State<_TicTacToeGameView> {
       winnerName = null; // Match nul
     }
 
-    GameOverDialog.show(
+    GameOverBottomSheet.show(
       context,
+      vsync: this,
       winnerName: winnerName,
       player1Name: p1Name,
       player2Name: p2Name,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -58,28 +59,40 @@ class GameOverBottomSheet extends StatefulWidget {
       ..duration = const Duration(milliseconds: 300)
       ..reverseDuration = const Duration(milliseconds: 200);
 
-    try {
-      await showModalBottomSheet<void>(
-        context: context,
-        isDismissible: false,
-        enableDrag: false,
-        backgroundColor: Colors.transparent,
-        isScrollControlled: true,
-        // Le plateau doit rester entièrement visible au-dessus.
-        barrierColor: Colors.transparent,
-        transitionAnimationController: transitionController,
-        builder: (_) => GameOverBottomSheet(
-          winnerName: winnerName,
-          player1Name: player1Name,
-          player2Name: player2Name,
-          score1: score1,
-          score2: score2,
-          onReplay: onReplay,
-        ),
-      );
-    } finally {
+    await showModalBottomSheet<void>(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      // Le plateau doit rester entièrement visible au-dessus.
+      barrierColor: Colors.transparent,
+      transitionAnimationController: transitionController,
+      builder: (_) => GameOverBottomSheet(
+        winnerName: winnerName,
+        player1Name: player1Name,
+        player2Name: player2Name,
+        score1: score1,
+        score2: score2,
+        onReplay: onReplay,
+      ),
+    );
+
+    // showModalBottomSheet rend la main dès le pop, alors que l'animation
+    // de fermeture tourne encore : libérer le contrôleur maintenant
+    // figerait la route. On attend qu'elle soit retombée à zéro.
+    if (transitionController.isDismissed) {
       transitionController.dispose();
+      return;
     }
+    void onStatusChange(AnimationStatus status) {
+      if (status != AnimationStatus.dismissed) return;
+      transitionController.removeStatusListener(onStatusChange);
+      // Hors du cycle de notification, sinon dispose() lève.
+      scheduleMicrotask(transitionController.dispose);
+    }
+
+    transitionController.addStatusListener(onStatusChange);
   }
 
   @override

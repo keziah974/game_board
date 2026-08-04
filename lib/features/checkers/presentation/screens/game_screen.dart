@@ -9,7 +9,7 @@ import '../../../../core/theme/theme_model.dart';
 import '../../../../shared/enums/difficulty.dart';
 import '../../../../shared/enums/game_type.dart';
 import '../../../../shared/enums/player.dart';
-import '../../../../shared/widgets/game_over_dialog.dart';
+import '../../../../shared/widgets/game_over_bottom_sheet.dart';
 import '../../../../shared/widgets/player_banner.dart';
 import '../../../../shared/widgets/themed_background.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -89,7 +89,8 @@ class _CheckersGameView extends StatefulWidget {
   State<_CheckersGameView> createState() => _CheckersGameViewState();
 }
 
-class _CheckersGameViewState extends State<_CheckersGameView> {
+class _CheckersGameViewState extends State<_CheckersGameView>
+    with TickerProviderStateMixin {
   bool _dialogShowing = false;
 
   void _confirmForfeit(AppColors colors, AppTypography typography) {
@@ -147,8 +148,9 @@ class _CheckersGameViewState extends State<_CheckersGameView> {
       winnerName = null; // Match nul
     }
 
-    GameOverDialog.show(
+    GameOverBottomSheet.show(
       context,
+      vsync: this,
       winnerName: winnerName,
       player1Name: p1Name,
       player2Name: p2Name,
