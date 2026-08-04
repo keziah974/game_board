@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -39,6 +40,14 @@ class _ThemedButtonState extends State<ThemedButton> {
     setState(() => _pressed = value);
   }
 
+  /// Retour haptique léger, puis exécution de l'action du bouton.
+  void _onTap() {
+    final onPressed = widget.onPressed;
+    if (onPressed == null) return;
+    HapticFeedback.lightImpact();
+    onPressed();
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<ThemeCubit, AppThemeType>(
@@ -73,7 +82,7 @@ class _ThemedButtonState extends State<ThemedButton> {
           onTapDown: (_) => _setPressed(true),
           onTapUp: (_) => _setPressed(false),
           onTapCancel: () => _setPressed(false),
-          onTap: widget.onPressed,
+          onTap: widget.onPressed == null ? null : _onTap,
           child: AnimatedScale(
             scale: _pressed ? 0.95 : 1.0,
             duration: const Duration(milliseconds: 100),

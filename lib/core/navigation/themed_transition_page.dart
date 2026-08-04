@@ -19,14 +19,14 @@ CustomTransitionPage<void> themedTransitionPage({
   return CustomTransitionPage<void>(
     key: state.pageKey,
     child: child,
-    transitionDuration: const Duration(milliseconds: 280),
+    transitionDuration: const Duration(milliseconds: 300),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       switch (themeType) {
         case AppThemeType.cyber:
           return FadeTransition(
             opacity: CurvedAnimation(parent: animation, curve: Curves.easeIn),
             child: ScaleTransition(
-              scale: Tween<double>(begin: 0.94, end: 1).animate(
+              scale: Tween<double>(begin: 0.95, end: 1).animate(
                 CurvedAnimation(
                   parent: animation,
                   curve: Curves.easeOutCubic,
@@ -49,7 +49,7 @@ CustomTransitionPage<void> themedTransitionPage({
           return FadeTransition(
             opacity: CurvedAnimation(parent: animation, curve: Curves.easeIn),
             child: RotationTransition(
-              turns: Tween<double>(begin: 0.015, end: 0).animate(
+              turns: Tween<double>(begin: 0.02, end: 0).animate(
                 CurvedAnimation(parent: animation, curve: Curves.easeOut),
               ),
               child: child,
