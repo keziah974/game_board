@@ -128,6 +128,83 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('glisser vers le bas replie la feuille sans la fermer',
+      (tester) async {
+    tester.view.physicalSize = _smallPhone;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await _openSheet(tester, winnerName: 'Alice');
+
+    final panel = find.byType(BackdropFilter);
+    final expandedTop = tester.getTopLeft(panel).dy;
+
+    // Geste franc vers le bas sur le panneau.
+    await tester.drag(panel, const Offset(0, 200));
+    await tester.pumpAndSettle();
+
+    final collapsedTop = tester.getTopLeft(panel).dy;
+    expect(collapsedTop, greaterThan(expandedTop));
+
+    // Repliée, mais toujours présente : la poignée reste attrapable.
+    expect(find.byType(GameOverBottomSheet), findsOneWidget);
+    expect(
+      667 - collapsedTop,
+      closeTo(GameOverBottomSheet.peekHeight, 1),
+    );
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on peut toujours remonter la feuille repliée', (tester) async {
+    tester.view.physicalSize = _smallPhone;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await _openSheet(tester, winnerName: 'Alice');
+
+    final panel = find.byType(BackdropFilter);
+    final expandedTop = tester.getTopLeft(panel).dy;
+
+    await tester.drag(panel, const Offset(0, 200));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(panel).dy, greaterThan(expandedTop));
+
+    // Retour à l'état déployé en tirant vers le haut. Le geste part de la
+    // poignée : c'est la seule zone encore visible une fois repliée.
+    await tester.dragFrom(
+      const Offset(187, 667 - 30),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(panel).dy, closeTo(expandedTop, 1));
+
+    expect(find.text('Rejouer'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('un appui sur la poignée redéploie la feuille', (tester) async {
+    tester.view.physicalSize = _smallPhone;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await _openSheet(tester, winnerName: 'Alice');
+
+    final panel = find.byType(BackdropFilter);
+    final expandedTop = tester.getTopLeft(panel).dy;
+
+    await tester.drag(panel, const Offset(0, 200));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(panel).dy, greaterThan(expandedTop));
+
+    // Appui sur la poignée encore visible en bas d'écran.
+    await tester.tapAt(const Offset(187, 667 - 20));
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(panel).dy, closeTo(expandedTop, 1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('"Rejouer" ferme la feuille et déclenche le rappel',
       (tester) async {
     tester.view.physicalSize = _smallPhone;

@@ -17,6 +17,11 @@ import 'themed_button.dart';
 ///
 /// Le plateau reste visible au-dessus ; en cas de victoire, une pluie de
 /// confettis discrète tombe sur la zone du plateau.
+///
+/// La feuille se glisse vers le bas pour dégager le plateau et se remonte
+/// ensuite, soit en la tirant vers le haut, soit en touchant sa poignée.
+/// Elle n'est jamais fermée par le geste : seuls "Rejouer" et "Menu" la
+/// referment, pour ne pas laisser le joueur sans issue.
 class GameOverBottomSheet extends StatefulWidget {
   const GameOverBottomSheet({
     super.key,
@@ -40,6 +45,10 @@ class GameOverBottomSheet extends StatefulWidget {
 
   /// Hauteur du panneau, hors zone laissée au plateau.
   static const double panelHeight = 280;
+
+  /// Hauteur restant visible quand la feuille est repliée vers le bas :
+  /// la poignée reste attrapable pour la remonter.
+  static const double peekHeight = 64;
 
   /// Affiche la feuille par-dessus l'écran de jeu.
   ///
@@ -100,10 +109,18 @@ class GameOverBottomSheet extends StatefulWidget {
 }
 
 class _GameOverBottomSheetState extends State<GameOverBottomSheet>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _confettiController;
 
+  /// Position du panneau : 0 = déployé, 1 = replié sur sa poignée.
+  /// La feuille n'est jamais fermée, on peut toujours la remonter.
+  late final AnimationController _dragController;
+
   bool get _isWin => widget.winnerName != null;
+
+  /// Course disponible entre l'état déployé et l'état replié.
+  static double get _dragRange =>
+      GameOverBottomSheet.panelHeight - GameOverBottomSheet.peekHeight;
 
   @override
   void initState() {
@@ -114,12 +131,40 @@ class _GameOverBottomSheetState extends State<GameOverBottomSheet>
     );
     // Pas de confettis sur un match nul.
     if (_isWin) _confettiController.forward();
+
+    _dragController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 250),
+    );
   }
 
   @override
   void dispose() {
     _confettiController.dispose();
+    _dragController.dispose();
     super.dispose();
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    _dragController.value += details.primaryDelta! / _dragRange;
+  }
+
+  /// Aimante vers l'état le plus proche, en tenant compte de l'élan.
+  void _onDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() > 300) {
+      // Geste franc : on suit sa direction.
+      velocity > 0 ? _dragController.forward() : _dragController.reverse();
+      return;
+    }
+    _dragController.value > 0.5
+        ? _dragController.forward()
+        : _dragController.reverse();
+  }
+
+  /// Un appui sur la poignée repliée redéploie la feuille.
+  void _onHandleTap() {
+    if (_dragController.value > 0) _dragController.reverse();
   }
 
   @override
@@ -164,7 +209,21 @@ class _GameOverBottomSheetState extends State<GameOverBottomSheet>
                 parent: routeAnimation,
                 curve: Curves.easeOut,
               ),
-              child: _buildPanel(context, colors, typography),
+              child: GestureDetector(
+                onVerticalDragUpdate: _onDragUpdate,
+                onVerticalDragEnd: _onDragEnd,
+                onTap: _onHandleTap,
+                child: AnimatedBuilder(
+                  animation: _dragController,
+                  builder: (context, child) => Transform.translate(
+                    // Replié, le panneau descend hors écran en ne
+                    // laissant dépasser que sa poignée.
+                    offset: Offset(0, _dragController.value * _dragRange),
+                    child: child,
+                  ),
+                  child: _buildPanel(context, colors, typography),
+                ),
+              ),
             ),
           ],
         );
