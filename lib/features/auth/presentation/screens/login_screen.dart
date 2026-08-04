@@ -6,7 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_cubit.dart';
 import '../../../../core/theme/theme_model.dart';
-import '../../../../shared/widgets/app_logo.dart';
+import '../../../../core/theme/logos/themed_logo.dart';
 import '../../../../shared/widgets/themed_background.dart';
 import '../../../../shared/widgets/themed_button.dart';
 import '../../../../shared/widgets/themed_card.dart';
@@ -89,7 +89,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
                                     children: [
-                                      const AppLogo(fontSize: 30),
+                                      // FittedBox : le logo fait 320 px de
+                                      // large, on le réduit si la card est
+                                      // plus étroite (petits écrans).
+                                      const FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: ThemedLogo(),
+                                      ),
                                       const SizedBox(height: 32),
                                       TextFormField(
                                         controller: _emailController,
